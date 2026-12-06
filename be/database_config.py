@@ -170,6 +170,29 @@ class BinhLuan(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
+class DanhSachYeuThich(Base):
+    __tablename__ = 'danh_sach_yeu_thich'
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    id_user = Column(UUID(as_uuid=True), nullable=False, index=True) # Tham chiếu users.id ở DB Đức Anh
+    id_sukien = Column(Integer, nullable=False, index=True) # Tham chiếu su_kien.id ở DB Đức Anh
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    __table_args__ = (
+        UniqueConstraint("id_user", "id_sukien", name="uq_yeu_thich_user_sukien"),
+    )
+
+def get_thumbnail_subquery(db):
+    """Subquery dùng chung lấy 1 ảnh thumbnail đại diện cho mỗi sự kiện."""
+    return (
+        db.query(
+            Media.id_sukien,
+            func.min(Media.url_link).label("thumbnail_url")
+        )
+        .filter(Media.is_thumbnail == True, Media.loai_media != "NO_VIDEO")
+        .group_by(Media.id_sukien)
+        .subquery()
+    )
+
 CORE_TABLES = [
     User.__table__,
     TienTrinhDoc.__table__,
@@ -184,6 +207,7 @@ TUNG_TABLES = [
     CauHoiOnTap.__table__,
     KetQuaQuiz.__table__,
     BinhLuan.__table__,
+    DanhSachYeuThich.__table__,
 ]
 
 if __name__ == "__main__":

@@ -24,8 +24,10 @@ from database_config import (
     TienTrinhDoc,
     CauHoiQuiz,
     CauHoiOnTap,
+    get_thumbnail_subquery,
 )
 from auth_utils import hash_password, verify_password
+from routers.bookmarks import router as bookmarks_router
 from routers.quiz_comments import (
     router as quiz_comments_router,
     get_quiz_db,
@@ -106,17 +108,6 @@ def get_db():
         yield db
     finally:
         db.close()
-
-def get_thumbnail_subquery(db: Session):
-    return (
-        db.query(
-            Media.id_sukien,
-            func.min(Media.url_link).label("thumbnail_url")
-        )
-        .filter(Media.is_thumbnail == True, Media.loai_media != "NO_VIDEO")
-        .group_by(Media.id_sukien)
-        .subquery()
-    )
 
 # Hàm tự động tìm kiếm các sự kiện có liên quan xuất hiện trong nội dung của bài viết
 def inject_inline_event_links(content: str, related_events_list: list) -> str:
@@ -1082,3 +1073,4 @@ def get_reading_progress(
 
 # 6. ĐĂNG KÝ ROUTER QUIZ, ÔN TẬP, KẾT QUẢ & BÌNH LUẬN (TÁCH FILE TRÁNH CONFLICT VỚI MAIN)
 app.include_router(quiz_comments_router)
+app.include_router(bookmarks_router)
