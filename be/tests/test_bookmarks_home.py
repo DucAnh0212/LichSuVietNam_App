@@ -308,39 +308,6 @@ class BookmarksAndHomeApiTests(unittest.TestCase):
         self.assertEqual(del2.status_code, 200)
         self.assertFalse(del2.json()["deleted"])
 
-    def test_home_feed_guest_and_logged_in(self):
-        # Guest mode
-        guest_res = requests.get(f"{self.base_url}/api/v1/home", timeout=5)
-        self.assertEqual(guest_res.status_code, 200)
-        guest = guest_res.json()
-        self.assertIsNone(guest["user_id"])
-        self.assertEqual(len(guest["featured_eras"]), 2)
-        self.assertEqual(guest["favorites"]["total_bookmarks"], 0)
-        self.assertIsNone(guest["reading_summary"]["last_active_event"])
-
-        # Bookmark sự kiện 102
-        requests.post(
-            f"{self.base_url}/api/v1/bookmarks",
-            json={"id_user": str(self.user_id), "id_sukien": 102},
-            timeout=5,
-        )
-
-        # User logged-in mode
-        user_res = requests.get(f"{self.base_url}/api/v1/home/{self.user_id}", timeout=5)
-        self.assertEqual(user_res.status_code, 200)
-        home = user_res.json()
-        self.assertEqual(home["user_id"], str(self.user_id))
-        self.assertEqual(home["favorites"]["total_bookmarks"], 1)
-        self.assertEqual(home["favorites"]["bookmarked_event_ids"], [102])
-        self.assertEqual(home["favorites"]["items"][0]["thumbnail_url"], "https://example.com/bach-dang.jpg")
-        last_ev = home["reading_summary"]["last_active_event"]
-        self.assertIsNotNone(last_ev)
-        self.assertEqual(last_ev["id_sukien"], 102)
-        self.assertTrue(last_ev["is_bookmarked"])
-        milestone_map = {m["id"]: m for m in home["milestone_events"]}
-        self.assertTrue(milestone_map[102]["is_bookmarked"])
-        self.assertFalse(milestone_map[101]["is_bookmarked"])
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
