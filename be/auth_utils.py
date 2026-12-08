@@ -262,6 +262,11 @@ def get_optional_current_user(
     return get_current_user(credentials=credentials, db=db)
 
 
+def is_jwt_enforced() -> bool:
+    """Cờ chuyển tiếp AUTH_ENFORCE_JWT: 0 cho phép client Android cũ chưa gắn Bearer; 1 bắt buộc JWT 100%."""
+    return os.getenv("AUTH_ENFORCE_JWT", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
 def assert_same_user(current_user: User, target_user_id: Optional[uuid.UUID]) -> uuid.UUID:
     """Đảm bảo người dùng chỉ thao tác trên tài nguyên thuộc sở hữu của chính mình."""
     if target_user_id is not None and current_user.id != target_user_id:
@@ -272,13 +277,46 @@ def assert_same_user(current_user: User, target_user_id: Optional[uuid.UUID]) ->
     return current_user.id
 
 
+def resolve_actor_user_id(
+    current_user: Optional[User],
+    target_user_id: Optional[uuid.UUID],
+    require_db_user: Optional[Session] = None,
+) -> uuid.UUID:
+    """Xác định user thực hiện thao tác: luôn kiểm tra chống IDOR khi có Bearer; hỗ trợ chuyển tiếp khi AUTH_ENFORCE_JWT=0."""
+    if current_user is not None:
+        return assert_same_user(current_user, target_user_id)
+
+    if is_jwt_enforced():
+        raise _auth_error("Vui lòng đăng nhập (thiếu header Authorization: Bearer <token>)")
+
+    if target_user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Thiếu id_user (hoặc gửi header Authorization: Bearer <token>)",
+        )
+
+    if require_db_user is not None:
+        user = require_db_user.query(User).filter(User.id == target_user_id).first()
+        if not user:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy người dùng")
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản này hiện đang bị khóa",
+            )
+
+    return target_user_id
+
+
 def resolve_optional_user_id(
     current_user: Optional[User],
     requested_user_id: Optional[uuid.UUID],
 ) -> Optional[uuid.UUID]:
-    """Cho phép khách gọi API công khai, nhưng chặn tuyệt đối việc truyền user_id người khác để xem dữ liệu cá nhân."""
+    """Cho phép khách gọi API công khai; chặn IDOR khi có Bearer và chỉ cho phép ?user_id không token ở chế độ chuyển tiếp."""
     if requested_user_id is not None:
-        if current_user is None:
+        if current_user is not None:
+            return assert_same_user(current_user, requested_user_id)
+        if is_jwt_enforced():
             raise _auth_error("Vui lòng gửi Bearer token khi yêu cầu dữ liệu cá nhân hóa theo user_id")
-        return assert_same_user(current_user, requested_user_id)
+        return requested_user_id
     return current_user.id if current_user is not None else None

@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from database_config import (
     GiaiDoanLichSu,
     LienKetSuKien,
-    Media,
     SuKien,
     engine,
+    get_thumbnail_subquery,
     quiz_engine,
 )
 
@@ -195,18 +195,6 @@ def parse_year_query(clean_q: str) -> Optional[int]:
 def escape_ilike(clean_q: str) -> str:
     escaped = clean_q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
-
-
-def get_thumbnail_subquery(db: Session):
-    return (
-        db.query(
-            Media.id_sukien,
-            func.min(Media.url_link).label("thumbnail_url"),
-        )
-        .filter(Media.is_thumbnail == True, Media.loai_media != "NO_VIDEO")
-        .group_by(Media.id_sukien)
-        .subquery()
-    )
 
 
 def base_event_card_query(db: Session, thumb_sub=None):

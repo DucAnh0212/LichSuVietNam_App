@@ -125,6 +125,9 @@ class ASGIClient:
 
 class BackendAPISecurityTests(unittest.TestCase):
     def setUp(self):
+        self.orig_enforce_jwt = os.environ.get("AUTH_ENFORCE_JWT")
+        os.environ["AUTH_ENFORCE_JWT"] = "1"
+
         self.core_engine = create_engine(
             "sqlite:///:memory:",
             connect_args={"check_same_thread": False},
@@ -153,6 +156,10 @@ class BackendAPISecurityTests(unittest.TestCase):
         self._seed_sample_data()
 
     def tearDown(self):
+        if self.orig_enforce_jwt is None:
+            os.environ.pop("AUTH_ENFORCE_JWT", None)
+        else:
+            os.environ["AUTH_ENFORCE_JWT"] = self.orig_enforce_jwt
         deps.SessionLocal = self.orig_session_local
         deps.QuizSessionLocal = self.orig_quiz_session_local
         self.core_engine.dispose()
@@ -749,6 +756,103 @@ class BackendAPISecurityTests(unittest.TestCase):
                 os.environ["APP_ENV"] = orig_env
             if orig_secret is not None:
                 os.environ["JWT_SECRET_KEY"] = orig_secret
+
+    # 8. CỜ CHUYỂN TIẾP AUTH_ENFORCE_JWT=0 & CÁC NÂNG CẤP CORE API MỚI
+    def test_transition_mode_auth_flag_and_core_api_enhancements(self):
+        alice = self._register_user("legacy_alice", "legacy_alice@example.com")
+        bob = self._register_user("legacy_bob", "legacy_bob@example.com")
+        alice_id = alice["user_id"]
+        bob_hdr = {"Authorization": f"Bearer {bob['access_token']}"}
+
+        # Bật chế độ chuyển tiếp (AUTH_ENFORCE_JWT=0) cho app Android cũ chưa gắn Bearer
+        os.environ["AUTH_ENFORCE_JWT"] = "0"
+
+        # 1. Client cũ gọi bằng user_id không Bearer vẫn hoạt động bình thường
+        self.assertEqual(self.client.request("GET", f"/api/v1/auth/session/{alice_id}").status_code, 200)
+        self.assertEqual(
+            self.client.request(
+                "POST", "/api/v1/reading-progress",
+                json_body={"id_user": alice_id, "id_sukien": 102, "toa_do_scroll": 500, "phan_tram_hoan_thanh": 100.0, "da_hoan_thanh": True},
+            ).status_code,
+            200,
+        )
+        bm = self.client.request("POST", "/api/v1/bookmarks/toggle", json_body={"id_user": alice_id, "id_sukien": 102})
+        self.assertEqual(bm.status_code, 200)
+        self.assertTrue(bm.json()["is_bookmarked"])
+        self.assertTrue(bm.json()["bookmarked"])
+
+        c_legacy = self.client.request(
+            "POST", "/api/v1/comments",
+            json_body={"id_user": alice_id, "id_sukien": 102, "noi_dung": "Bình luận từ client cũ"},
+        )
+        self.assertEqual(c_legacy.status_code, 201)
+
+        # 2. Dù AUTH_ENFORCE_JWT=0: /auth/me vẫn bắt buộc Bearer, token rác -> 401, Bearer khác user -> 403
+        self.assertEqual(self.client.request("GET", "/api/v1/auth/me").status_code, 401)
+        self.assertEqual(
+            self.client.request("GET", f"/api/v1/bookmarks/{alice_id}", headers={"Authorization": "Bearer bad.tok.en"}).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.request("GET", f"/api/v1/bookmarks/{alice_id}", headers=bob_hdr).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.request("GET", f"/api/v1/home/feed?user_id={alice_id}", headers=bob_hdr).status_code,
+            403,
+        )
+
+        # 3. Home feed đọc bookmarks_count từ DB 2 + Event detail có is_bookmarked (DB 2) và comment_count (DB 2)
+        feed = self.client.request("GET", f"/api/v1/home/feed?user_id={alice_id}").json()
+        self.assertEqual(feed["stats"]["bookmarks_count"], 1)
+
+        ev_detail = self.client.request("GET", f"/api/v1/events/102?user_id={alice_id}").json()
+        self.assertTrue(ev_detail["is_bookmarked"])
+        self.assertEqual(ev_detail["comment_count"], 1)
+
+        # 4. /timeline/search trả kèm backbone_events (3 mốc xương sống) trong matched_eras
+        t_search = self.client.request("GET", "/api/v1/timeline/search?q=1954").json()
+        self.assertGreaterEqual(len(t_search["matched_eras"]), 2)
+        for era_item in t_search["matched_eras"]:
+            self.assertIn("backbone_events", era_item)
+            self.assertIn("opening", era_item["backbone_events"])
+
+        # 5. /timeline/year-detail/{year} hỗ trợ lọc theme, user_id (is_completed) và trả loai_hinh từng sự kiện
+        yd_battle = self.client.request("GET", f"/api/v1/timeline/year-detail/1954?theme=battle&user_id={alice_id}")
+        self.assertEqual(yd_battle.status_code, 200)
+        yd_data = yd_battle.json()
+        self.assertEqual(yd_data["theme"], "battle")
+        self.assertEqual(yd_data["total_events"], 1)
+        ev_in_yd = yd_data["months"][0]["events"][0]
+        self.assertEqual(ev_in_yd["id"], 102)
+        self.assertEqual(ev_in_yd["loai_hinh"], "CHIEN_TRANH")
+        self.assertTrue(ev_in_yd["is_completed"])
+
+        # 6. /events/search hỗ trợ alias category=battle và báo 400 nếu mâu thuẫn với theme
+        cat_search = self.client.request("GET", "/api/v1/events/search?category=battle")
+        self.assertEqual(cat_search.status_code, 200)
+        self.assertTrue(any(ev["id"] == 102 for ev in cat_search.json()))
+        self.assertEqual(
+            self.client.request("GET", "/api/v1/events/search?theme=battle&category=culture").status_code,
+            400,
+        )
+
+        # 7. /sync/offline-pack tự chuẩn hóa chiều liên kết dù DB 1 lưu sai chiều
+        db = deps.SessionLocal()
+        try:
+            lk = db.query(LienKetSuKien).filter_by(id_sukien_goc=102, id_sukien_lien_quan=101).first()
+            lk.loai_lien_ket = "KET_QUA"  # Cố tình đảo sai chiều trong DB 1
+            db.commit()
+        finally:
+            db.close()
+
+        main_module.clear_offline_pack_cache()
+        pack = self.client.request("GET", "/api/v1/sync/offline-pack").json()
+        link_102_101 = next(
+            lk for lk in pack["links"]
+            if lk["id_sukien_goc"] == 102 and lk["id_sukien_lien_quan"] == 101
+        )
+        self.assertEqual(link_102_101["loai_lien_ket"], "TIEN_DE")
 
 
 if __name__ == "__main__":

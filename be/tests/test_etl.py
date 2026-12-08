@@ -7,8 +7,14 @@ BE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BE_DIR not in sys.path:
     sys.path.insert(0, BE_DIR)
 
+from etl.audit_clean_events import audit_and_clean_db, detect_event_date_fix, normalize_link_direction
 from etl.cloud_helper import build_event_image_id, slugify_vietnamese
-from etl.crawl_wiki import auto_detect_date, find_era_id
+from etl.crawl_wiki import (
+    auto_detect_date,
+    extract_title_year_constraint,
+    find_era_id,
+    is_offtopic_contemporary_title,
+)
 from etl.crawl_youtube import evaluate_video_relevance
 from etl.data_cleaner import clean_wiki_text, parse_historical_date
 from etl.seed_eras import DANH_SACH_GIAI_DOAN
@@ -208,6 +214,107 @@ class ETLPipelineTests(unittest.TestCase):
 
         self.assertEqual(titles, {"Sự kiện trang 1", "Sự kiện trang 2"})
         self.assertEqual(call_idx["i"], 2)
+
+    # 7. CHỐNG LỆCH NĂM TIÊU ĐỀ (TRẬN ĐỒ BÀN 1377) & LỌC BÀI THỜI SỰ ĐƯƠNG ĐẠI
+    def test_title_year_lock_and_contemporary_offtopic_filter(self):
+        self.assertEqual(extract_title_year_constraint("Trận Đồ Bàn (1377)"), (1377, 1377))
+        self.assertEqual(extract_title_year_constraint("Chiến tranh Việt–Chiêm (1367–1396)"), (1367, 1396))
+        self.assertEqual(extract_title_year_constraint("Trận Cổ Loa (207 TCN)"), (-207, -207))
+        self.assertEqual(extract_title_year_constraint("Hiệp định Paris 1973"), (1973, 1973))
+        self.assertEqual(extract_title_year_constraint("Loạn 12 sứ quân"), (None, None))
+
+        # Infobox ghi năm xuất quân 24/01/1376 nhưng tiêu đề là (1377) -> khóa năm 1377 và không lấy ngày tháng năm 1376
+        y, m, d = auto_detect_date(
+            "Trận Đồ Bàn (1377)",
+            "Trận Đồ Bàn diễn ra vào năm 1377 giữa Đại Việt và Chiêm Thành.",
+            infobox_date_text="Thời gian: 24/01/1376 – 24/01/1377",
+        )
+        self.assertEqual((y, m, d), (1377, None, None))
+
+        # Bài thời sự lạc tông bị gắn cờ, trong khi sự kiện lịch sử cổ/cận đại được giữ nguyên
+        self.assertIsNotNone(is_offtopic_contemporary_title("Vương Đình Huệ từ chức Chủ tịch Quốc hội", 2024))
+        self.assertIsNotNone(is_offtopic_contemporary_title("Sự kiện nổi bật năm 2025", 2025))
+        self.assertIsNone(is_offtopic_contemporary_title("Vụ án Lệ Chi Viên", 1442))
+        self.assertIsNone(is_offtopic_contemporary_title("Đổi Mới", 1986))
+
+    # 8. SCRIPT AUDIT & DỌN DỮ LIỆU DB 1 (DRY-RUN & APPLY + BACKUP JSON)
+    def test_audit_and_clean_db_dry_run_and_apply(self):
+        import json
+        import tempfile
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from sqlalchemy.pool import StaticPool
+
+        from database_config import Base, CORE_TABLES, GiaiDoanLichSu, LienKetSuKien, SuKien
+
+        eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        Base.metadata.create_all(bind=eng, tables=CORE_TABLES)
+        SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=eng)
+
+        db = SessionLocal()
+        try:
+            for idx, item in enumerate(DANH_SACH_GIAI_DOAN, 1):
+                db.add(
+                    GiaiDoanLichSu(
+                        id=idx,
+                        ten_giai_doan=item["ten"],
+                        nam_bat_dau=item["bat_dau"],
+                        nam_ket_thuc=item["ket_thuc"],
+                        loai_hinh=item["loai"],
+                    )
+                )
+            db.flush()
+
+            # 1: Trận Đồ Bàn (1377) bị lưu sai 24/01/1376
+            # 2: Thảm sát Đắk Sơn bị lưu sai năm 200 (gán sai giai đoạn Bắc thuộc)
+            # 3: Bài thời sự đương đại 2025 lạc tông
+            # 4: Chiến tranh Việt–Chiêm (1367–1396) lưu 1367 hợp lệ
+            db.add_all([
+                SuKien(id=1, id_giai_doan=12, ten_sukien="Trận Đồ Bàn (1377)", nam_dien_ra=1376, thang_dien_ra=1, ngay_dien_ra=24),
+                SuKien(id=2, id_giai_doan=5, ten_sukien="Thảm sát Đắk Sơn", nam_dien_ra=200, noi_dung_tom_tat="Xảy ra ngày 5 tháng 12 năm 1967."),
+                SuKien(id=3, id_giai_doan=24, ten_sukien="Vương Đình Huệ từ chức", nam_dien_ra=2025),
+                SuKien(id=4, id_giai_doan=12, ten_sukien="Chiến tranh Việt–Chiêm (1367–1396)", nam_dien_ra=1367),
+            ])
+            db.flush()
+            # Liên kết 1 (1377) -> 4 (1367) cố tình lưu sai chiều thành KET_QUA
+            db.add(LienKetSuKien(id_sukien_goc=1, id_sukien_lien_quan=4, loai_lien_ket="KET_QUA"))
+            db.commit()
+
+            # Dry-run: báo cáo đầy đủ nhưng KHÔNG sửa DB
+            dry_report = audit_and_clean_db(db, apply=False)
+            self.assertEqual(dry_report["date_fixes_count"], 2)
+            self.assertEqual(dry_report["offtopic_deletes_count"], 1)
+            self.assertEqual(dry_report["link_fixes_count"], 1)
+            self.assertEqual(db.query(SuKien).count(), 4)
+            self.assertEqual(db.query(SuKien).filter_by(id=1).first().nam_dien_ra, 1376)
+
+            # Apply + xuất backup JSON
+            with tempfile.TemporaryDirectory() as tmpdir:
+                backup_file = os.path.join(tmpdir, "backup.json")
+                apply_report = audit_and_clean_db(db, apply=True, backup_path=backup_file)
+                self.assertEqual(apply_report["mode"], "apply")
+                self.assertTrue(os.path.exists(backup_file))
+                with open(backup_file, "r", encoding="utf-8") as fh:
+                    saved = json.load(fh)
+                self.assertEqual(saved["offtopic_deletes_count"], 1)
+
+            self.assertEqual(db.query(SuKien).count(), 3)
+            self.assertIsNone(db.query(SuKien).filter_by(id=3).first())
+
+            ev1 = db.query(SuKien).filter_by(id=1).first()
+            self.assertEqual((ev1.nam_dien_ra, ev1.thang_dien_ra, ev1.ngay_dien_ra), (1377, None, None))
+
+            ev2 = db.query(SuKien).filter_by(id=2).first()
+            self.assertEqual((ev2.nam_dien_ra, ev2.thang_dien_ra, ev2.ngay_dien_ra), (1967, 12, 5))
+            era_my = db.query(GiaiDoanLichSu).filter_by(id=ev2.id_giai_doan).first()
+            self.assertIn("chống Mỹ", era_my.ten_giai_doan)
+
+            lk = db.query(LienKetSuKien).filter_by(id_sukien_goc=1, id_sukien_lien_quan=4).first()
+            self.assertEqual(lk.loai_lien_ket, normalize_link_direction(1377, 1367))
+            self.assertEqual(lk.loai_lien_ket, "TIEN_DE")
+        finally:
+            db.close()
+            eng.dispose()
 
 
 if __name__ == "__main__":

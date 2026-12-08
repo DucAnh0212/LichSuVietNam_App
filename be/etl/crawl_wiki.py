@@ -105,6 +105,44 @@ ROOT_CATEGORIES = [
 ]
 
 IGNORE_KEYWORDS = ["Bản mẫu:", "Thể loại:", "Danh sách", "Cổng thông tin:", "Wikipedia:", "Chủ đề:"]
+MAX_HISTORICAL_YEAR = 2020
+CONTEMPORARY_OFFTOPIC_KEYWORDS = (
+    "từ chức",
+    "miễn nhiệm",
+    "bãi nhiệm",
+    "khởi tố",
+    "bắt tạm giam",
+    "đại án",
+    "vụ án",
+    "tham nhũng",
+    "bê bối",
+    "scandal",
+    "covid-19",
+    "đại dịch covid",
+    "sea games",
+    "aff cup",
+    "asian cup",
+    "đại hội thể thao",
+    "bầu cử quốc hội khóa",
+    "hoa hậu",
+    "bão số ",
+    "áp thấp nhiệt đới",
+    "tai nạn giao thông",
+    "sập cầu",
+    "vụ cháy",
+)
+_TITLE_PAREN_RANGE_RE = re.compile(
+    r"\(\s*(\d{2,4})\s*(TCN|TrCN)?\s*[-–—]\s*(\d{2,4})\s*(TCN|TrCN)?\s*\)",
+    re.IGNORECASE,
+)
+_TITLE_PAREN_SINGLE_RE = re.compile(
+    r"\(\s*(\d{2,4})\s*(TCN|TrCN)?\s*\)",
+    re.IGNORECASE,
+)
+_TITLE_TRAILING_YEAR_RE = re.compile(
+    r"(?<!số\s)(?<!quân\s)(?<!đoàn\s)(?<!đường\s)(?<!lộ\s)(?:,\s*|\s+)(1\d{3}|20[0-2]\d)\s*$",
+    re.IGNORECASE,
+)
 BAD_IMAGE_KEYWORDS = [
     "flag_of", "medals", "icon", "padlock", "question_book", "commons-logo",
     "stub", "ambox", "edit-ltr", "wikisource", "nuvola", "crystal_clear",
@@ -357,35 +395,107 @@ def fetch_wiki_article_rich(title: str, max_link_pages: int = 5):
     }
 
 
-def auto_detect_date(title: str, raw_text: str, infobox_date_text: str = ""):
-    """Nhận diện mốc (năm, tháng, ngày) ưu tiên Infobox -> Tiêu đề -> đoạn mở đầu ngắn (tránh bắt nhầm số liệu quân sự)."""
-    title_year_match = re.search(r"\b(\d{3,4})\b\s*(TCN|TrCN)?", title or "", re.IGNORECASE)
-    default_year = None
-    if title_year_match:
-        y = int(title_year_match.group(1))
-        is_bce = bool(title_year_match.group(2))
-        signed_y = -y if is_bce else y
-        if -2879 <= signed_y <= 2026:
-            default_year = signed_y
+def extract_title_year_constraint(title: str) -> tuple[Optional[int], Optional[int]]:
+    """Trích khoảng năm (min_year, max_year) rõ ràng ngay trên tiêu đề sự kiện (VD: (1377) hoặc (1367–1396))."""
+    if not title:
+        return None, None
 
-    # Ưu tiên 1: Infobox (chính xác nhất)
+    range_m = _TITLE_PAREN_RANGE_RE.search(title)
+    if range_m:
+        y1 = int(range_m.group(1))
+        bce1 = bool(range_m.group(2))
+        y2 = int(range_m.group(3))
+        bce2 = bool(range_m.group(4))
+        if bce2 and not bce1:
+            bce1 = True
+        s1 = -y1 if bce1 else y1
+        s2 = -y2 if bce2 else y2
+        low, high = (min(s1, s2), max(s1, s2))
+        if -2879 <= low <= 2026 and -2879 <= high <= 2026:
+            return low, high
+
+    single_m = _TITLE_PAREN_SINGLE_RE.search(title)
+    if single_m:
+        y = int(single_m.group(1))
+        signed_y = -y if single_m.group(2) else y
+        if -2879 <= signed_y <= 2026:
+            return signed_y, signed_y
+
+    trail_m = _TITLE_TRAILING_YEAR_RE.search(title.strip())
+    if trail_m:
+        y = int(trail_m.group(1))
+        if 1000 <= y <= 2026:
+            return y, y
+
+    return None, None
+
+
+def is_offtopic_contemporary_title(title: str, year: Optional[int] = None) -> Optional[str]:
+    """Nhận diện bài thời sự đương đại lạc tông (sau 2020 hoặc tin chính trị/vụ án/thể thao từ 2000 trở lại)."""
+    if year is not None and year > MAX_HISTORICAL_YEAR:
+        return f"year_after_{MAX_HISTORICAL_YEAR}"
+
+    lowered = (title or "").strip().lower()
+    if not lowered:
+        return None
+
+    # Chỉ áp dụng bộ từ khóa thời sự cho giai đoạn đương đại (>= 2000 hoặc không rõ năm) để không dính Vụ án Lệ Chi Viên (1442)...
+    if year is None or year >= 2000:
+        for kw in CONTEMPORARY_OFFTOPIC_KEYWORDS:
+            if kw in lowered:
+                return f"contemporary_keyword:{kw.strip()}"
+    return None
+
+
+def auto_detect_date(title: str, raw_text: str, infobox_date_text: str = ""):
+    """Nhận diện mốc (năm, tháng, ngày): ưu tiên khóa năm rõ trên tiêu đề, rồi mới bóc tháng/ngày từ Infobox và đoạn mở đầu."""
+    min_title_y, max_title_y = extract_title_year_constraint(title or "")
+    single_title_year = min_title_y if (min_title_y is not None and min_title_y == max_title_y) else None
+    default_year = min_title_y
+
+    # Ưu tiên 1: Infobox (chính xác nhất cho ngày/tháng)
     year, month, day = (None, None, None)
     if infobox_date_text and infobox_date_text.strip():
-        year, month, day = parse_historical_date(infobox_date_text, default_year=default_year)
+        ib_y, ib_m, ib_d = parse_historical_date(infobox_date_text, default_year=default_year)
+        if single_title_year is not None:
+            year = single_title_year
+            # Chỉ giữ tháng/ngày của Infobox nếu cùng năm với tiêu đề (tránh lấy 24/01/1376 gán cho Trận Đồ Bàn (1377))
+            if ib_y is None or ib_y == single_title_year:
+                month, day = ib_m, ib_d
+        else:
+            year, month, day = ib_y, ib_m, ib_d
 
     # Ưu tiên 2: Nếu còn thiếu trường nào, chỉ đọc tối đa 300 ký tự đầu của đoạn mở đầu
     if year is None or month is None:
         lead_snippet = (raw_text or "").strip().split("\n\n", 1)[0][:300]
         lead_y, lead_m, lead_d = parse_historical_date(lead_snippet, default_year=year or default_year)
-        if year is None:
-            year = lead_y
-        if month is None and lead_m is not None:
-            month = lead_m
-            if day is None:
-                day = lead_d
+        if single_title_year is not None:
+            year = single_title_year
+            if month is None and lead_m is not None and (lead_y is None or lead_y == single_title_year):
+                month = lead_m
+                if day is None:
+                    day = lead_d
+        else:
+            if year is None:
+                year = lead_y
+            if month is None and lead_m is not None:
+                month = lead_m
+                if day is None:
+                    day = lead_d
 
     if year is None:
         year = default_year
+
+    # Nếu tiêu đề có khoảng năm (VD: 1367–1396) nhưng parser bắt năm nằm ngoài khoảng -> khóa về năm khởi đầu
+    if (
+        min_title_y is not None
+        and max_title_y is not None
+        and min_title_y < max_title_y
+        and year is not None
+        and not (min_title_y <= year <= max_title_y)
+    ):
+        year = min_title_y
+        month, day = None, None
 
     if year is not None and (-2879 <= year <= 2026):
         return year, month, day
@@ -608,7 +718,7 @@ def run_full_crawler():
                     continue
 
                 year, month, day = auto_detect_date(actual_title, wiki_data["raw_text"], wiki_data["infobox_date_text"])
-                if year is None:
+                if year is None or is_offtopic_contemporary_title(actual_title, year):
                     continue
 
                 upsert_event_and_media(

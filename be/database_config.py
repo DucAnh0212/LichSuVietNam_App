@@ -165,17 +165,6 @@ class Media(Base):
     )
 
 
-class DanhSachYeuThich(Base):
-    __tablename__ = "danh_sach_yeu_thich"
-
-    id_user = Column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
-    id_sukien = Column(Integer, ForeignKey("su_kien.id", ondelete="CASCADE"), primary_key=True, index=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-
-    user = relationship("User")
-    su_kien = relationship("SuKien")
-
-
 class CauHoiQuiz(Base):
     __tablename__ = "cau_hoi_quiz"
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -234,6 +223,32 @@ class BinhLuan(Base):
     )
 
 
+class DanhSachYeuThich(Base):
+    __tablename__ = "danh_sach_yeu_thich"
+    id = Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    id_user = Column(Uuid(as_uuid=True), nullable=False, index=True)  # Tham chiếu users.id ở DB Đức Anh
+    id_sukien = Column(Integer, nullable=False, index=True)  # Tham chiếu su_kien.id ở DB Đức Anh
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    __table_args__ = (
+        UniqueConstraint("id_user", "id_sukien", name="uq_yeu_thich_user_sukien"),
+        Index("ix_yeu_thich_user_created", "id_user", "created_at"),
+    )
+
+
+def get_thumbnail_subquery(db):
+    """Subquery dùng chung lấy 1 ảnh thumbnail đại diện cho mỗi sự kiện."""
+    return (
+        db.query(
+            Media.id_sukien,
+            func.min(Media.url_link).label("thumbnail_url"),
+        )
+        .filter(Media.is_thumbnail == True, Media.loai_media != "NO_VIDEO")
+        .group_by(Media.id_sukien)
+        .subquery()
+    )
+
+
 CORE_TABLES = [
     User.__table__,
     TienTrinhDoc.__table__,
@@ -241,7 +256,6 @@ CORE_TABLES = [
     SuKien.__table__,
     LienKetSuKien.__table__,
     Media.__table__,
-    DanhSachYeuThich.__table__,
 ]
 
 TUNG_TABLES = [
@@ -249,6 +263,7 @@ TUNG_TABLES = [
     CauHoiOnTap.__table__,
     KetQuaQuiz.__table__,
     BinhLuan.__table__,
+    DanhSachYeuThich.__table__,
 ]
 
 CORE_INDEX_SQL = [
@@ -264,6 +279,7 @@ CORE_INDEX_SQL = [
 TUNG_INDEX_SQL = [
     "CREATE INDEX IF NOT EXISTS ix_ket_qua_quiz_user_completed ON ket_qua_quiz (id_user, completed_at)",
     "CREATE INDEX IF NOT EXISTS ix_binh_luan_sukien_created ON binh_luan (id_sukien, created_at)",
+    "CREATE INDEX IF NOT EXISTS ix_yeu_thich_user_created ON danh_sach_yeu_thich (id_user, created_at)",
 ]
 
 

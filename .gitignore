@@ -8,4 +8,5 @@ __pycache__/
 *.py[cod]
 be/venv/
 be/.env
+be/etl/backups/
 *.log

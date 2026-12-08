@@ -1,6 +1,6 @@
 import logging
 import uuid
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, Field
@@ -8,11 +8,16 @@ from sqlalchemy import case, func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from auth_utils import assert_same_user, get_current_user, get_optional_current_user
+from auth_utils import (
+    get_optional_current_user,
+    resolve_actor_user_id,
+    resolve_optional_user_id,
+)
 from database_config import (
     BinhLuan,
     CauHoiOnTap,
     CauHoiQuiz,
+    GiaiDoanLichSu,
     KetQuaQuiz,
     SuKien,
     User,
@@ -82,14 +87,81 @@ def serialize_comment(c: BinhLuan, viewer_user_id: Optional[uuid.UUID] = None) -
     }
 
 
+def _parse_exclude_ids(exclude_ids: Optional[str]) -> List[int]:
+    """Chuyển chuỗi '1,2,3' thành danh sách ID INT4 hợp lệ để lọc không lặp câu hỏi."""
+    if not exclude_ids or not exclude_ids.strip():
+        return []
+    parsed: List[int] = []
+    for raw in exclude_ids.split(","):
+        token = raw.strip()
+        if not token:
+            continue
+        try:
+            val = int(token)
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail=f"exclude_ids chứa giá trị không hợp lệ: '{token}'",
+            )
+        if not (PG_INT_MIN <= val <= PG_INT_MAX):
+            raise HTTPException(
+                status_code=400,
+                detail=f"exclude_ids vượt giới hạn số nguyên 32-bit: {val}",
+            )
+        parsed.append(val)
+        if len(parsed) >= 500:
+            break
+    return parsed
+
+
+def _build_review_question_base_query(
+    quiz_db: Session,
+    main_db: Session,
+    era_id: Optional[int] = None,
+    event_id: Optional[int] = None,
+):
+    """Dựng query lọc câu hỏi ôn tập theo thời kỳ / sự kiện (cô lập lỗi DB 1 và kiểm tra era_id tồn tại)."""
+    query = quiz_db.query(CauHoiOnTap)
+    if era_id is not None:
+        try:
+            era_exists = main_db.query(GiaiDoanLichSu.id).filter(GiaiDoanLichSu.id == era_id).first()
+            if not era_exists:
+                raise HTTPException(status_code=404, detail="Không tìm thấy giai đoạn lịch sử")
+            era_event_ids = [
+                row[0]
+                for row in main_db.query(SuKien.id).filter(SuKien.id_giai_doan == era_id).all()
+            ]
+        except HTTPException:
+            raise
+        except SQLAlchemyError:
+            logger.exception("Lỗi tra cứu sự kiện theo era_id=%s trên DB 1", era_id)
+            main_db.rollback()
+            raise HTTPException(
+                status_code=503,
+                detail="Không thể lọc câu hỏi theo thời kỳ do cơ sở dữ liệu sự kiện tạm thời không khả dụng",
+            )
+        if not era_event_ids:
+            return None
+        query = query.filter(CauHoiOnTap.id_sukien.in_(era_event_ids))
+
+    if event_id is not None:
+        query = query.filter(CauHoiOnTap.id_sukien == event_id)
+
+    return query
+
+
 # 6. API QUIZ LUYỆN TẬP SỰ KIỆN & CÂU HỎI ÔN TẬP TỔNG HỢP (ĐỌC TỪ DB TÙNG)
 
 @router.get("/api/v1/quiz/event/{event_id}", tags=["Quiz (Luyện tập Sự kiện)"])
 def get_event_quiz(
     event_id: int = Path(..., ge=PG_INT_MIN, le=PG_INT_MAX),
+    user_id: Optional[uuid.UUID] = Query(None, description="Tùy chọn: ID người dùng để trả kèm trạng thái đã làm Quiz"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_quiz_db),
 ):
-    """Lấy câu hỏi Quiz dành riêng cho 1 sự kiện từ bảng cau_hoi_quiz."""
+    """Lấy câu hỏi Quiz dành riêng cho 1 sự kiện từ bảng cau_hoi_quiz (kèm user_status nếu có)."""
+    effective_user_id = resolve_optional_user_id(current_user, user_id)
+
     try:
         questions = (
             db.query(CauHoiQuiz)
@@ -97,27 +169,62 @@ def get_event_quiz(
             .order_by(CauHoiQuiz.id.asc())
             .all()
         )
+
+        user_status = None
+        if effective_user_id is not None:
+            agg = (
+                db.query(
+                    func.count(KetQuaQuiz.id),
+                    func.max(KetQuaQuiz.phan_tram_dung),
+                    func.max(KetQuaQuiz.completed_at),
+                )
+                .filter(
+                    KetQuaQuiz.id_user == effective_user_id,
+                    KetQuaQuiz.id_sukien == event_id,
+                )
+                .first()
+            )
+            attempts_count = int(agg[0] or 0) if agg else 0
+            best_pct = float(agg[1]) if (agg and agg[1] is not None) else 0.0
+            last_completed_at = agg[2] if (agg and attempts_count > 0) else None
+            user_status = {
+                "user_id": str(effective_user_id),
+                "attempts_count": attempts_count,
+                "best_percentage": best_pct,
+                "is_passed": best_pct >= 50.0,
+                "last_completed_at": last_completed_at,
+            }
     except SQLAlchemyError:
         logger.exception("Lỗi đọc cau_hoi_quiz cho event %s", event_id)
         db.rollback()
         raise HTTPException(status_code=503, detail="Cơ sở dữ liệu Quiz tạm thời không khả dụng")
+
     return {
         "event_id": event_id,
         "total_questions": len(questions),
+        "user_status": user_status,
         "questions": [serialize_question(q) for q in questions],
     }
 
 
 @router.get("/api/v1/cau-hoi-on-tap/all", tags=["Câu Hỏi Ôn Tập (Tổng hợp)"])
-def get_all_questions(db: Session = Depends(get_quiz_db)):
-    """Lấy toàn bộ danh sách câu hỏi ôn tập từ bảng cau_hoi_on_tap."""
+def get_all_questions(
+    era_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc câu hỏi theo ID giai đoạn lịch sử"),
+    event_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc câu hỏi theo ID sự kiện"),
+    quiz_db: Session = Depends(get_quiz_db),
+    main_db: Session = Depends(get_db),
+):
+    """Lấy toàn bộ danh sách câu hỏi ôn tập từ bảng cau_hoi_on_tap (hỗ trợ lọc theo giai đoạn hoặc sự kiện)."""
+    base_q = _build_review_question_base_query(quiz_db, main_db, era_id=era_id, event_id=event_id)
     try:
-        questions = db.query(CauHoiOnTap).order_by(CauHoiOnTap.id.asc()).all()
+        questions = base_q.order_by(CauHoiOnTap.id.asc()).all() if base_q is not None else []
     except SQLAlchemyError:
         logger.exception("Lỗi đọc toàn bộ cau_hoi_on_tap")
-        db.rollback()
+        quiz_db.rollback()
         raise HTTPException(status_code=503, detail="Cơ sở dữ liệu Quiz tạm thời không khả dụng")
     return {
+        "era_id": era_id,
+        "event_id": event_id,
         "total_questions": len(questions),
         "questions": [serialize_question(q) for q in questions],
     }
@@ -126,62 +233,33 @@ def get_all_questions(db: Session = Depends(get_quiz_db)):
 @router.get("/api/v1/cau-hoi-on-tap/random", tags=["Câu Hỏi Ôn Tập (Tổng hợp)"])
 def get_random_questions(
     limit: int = Query(10, ge=1, le=100, description="Số lượng câu hỏi ngẫu nhiên cần lấy"),
+    era_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc câu hỏi theo ID giai đoạn lịch sử"),
+    event_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc câu hỏi theo ID sự kiện"),
     exclude_ids: Optional[str] = Query(
         None,
-        max_length=500,
-        description="Danh sách ID câu hỏi đã làm, phân tách dấu phẩy (VD: 1,5,9) để tránh lặp khi bấm Đổi câu khác",
+        max_length=2000,
+        description="Các ID câu hỏi đã làm cách nhau bởi dấu phẩy (VD: 1,2,3) để tránh lặp",
     ),
-    era_id: Optional[int] = Query(
-        None,
-        ge=PG_INT_MIN,
-        le=PG_INT_MAX,
-        description="Tùy chọn lọc câu hỏi ôn tập theo một giai đoạn lịch sử",
-    ),
-    db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
+    main_db: Session = Depends(get_db),
 ):
-    """Lấy ngẫu nhiên N câu hỏi ôn tập từ bảng cau_hoi_on_tap (hỗ trợ loại trừ câu đã làm và lọc theo thời kỳ)."""
-    excluded = []
-    if exclude_ids and exclude_ids.strip():
-        for raw_part in exclude_ids.split(","):
-            token = raw_part.strip()
-            if not token:
-                continue
-            try:
-                val = int(token)
-            except ValueError:
-                raise HTTPException(
-                    status_code=400,
-                    detail="exclude_ids phải là danh sách số nguyên phân tách bởi dấu phẩy",
-                )
-            if PG_INT_MIN <= val <= PG_INT_MAX:
-                excluded.append(val)
-
-    era_event_ids = None
-    if era_id is not None:
-        try:
-            era_event_ids = [
-                r.id for r in db.query(SuKien.id).filter(SuKien.id_giai_doan == era_id).all()
-            ]
-        except SQLAlchemyError:
-            logger.exception("Lỗi tra cứu sự kiện theo era_id=%s trên DB 1", era_id)
-            db.rollback()
-            raise HTTPException(
-                status_code=503,
-                detail="Không thể lọc câu hỏi theo thời kỳ do cơ sở dữ liệu sự kiện tạm thời không khả dụng",
-            )
-        if not era_event_ids:
-            return {"total_questions": 0, "questions": []}
+    """Lấy ngẫu nhiên N câu hỏi ôn tập từ bảng cau_hoi_on_tap (hỗ trợ lọc thời kỳ/sự kiện & chống lặp)."""
+    excluded = _parse_exclude_ids(exclude_ids)
+    base_q = _build_review_question_base_query(quiz_db, main_db, era_id=era_id, event_id=event_id)
+    if base_q is None:
+        return {
+            "era_id": era_id,
+            "event_id": event_id,
+            "excluded_count": len(excluded),
+            "total_questions": 0,
+            "questions": [],
+        }
 
     try:
-        base_q = quiz_db.query(CauHoiOnTap)
-        if era_event_ids is not None:
-            base_q = base_q.filter(CauHoiOnTap.id_sukien.in_(era_event_ids))
-
         query = base_q.filter(~CauHoiOnTap.id.in_(excluded)) if excluded else base_q
         questions = query.order_by(func.random()).limit(limit).all()
 
-        # Nếu loại trừ hết ngân hàng câu hỏi (cả toàn bộ lẫn theo era_id), quay vòng lấy lại trong đúng phạm vi đó
+        # Nếu đã loại trừ hết ngân hàng trong phạm vi chọn, quay vòng lấy lại trong đúng phạm vi đó
         if not questions and excluded:
             questions = base_q.order_by(func.random()).limit(limit).all()
     except SQLAlchemyError:
@@ -190,6 +268,9 @@ def get_random_questions(
         raise HTTPException(status_code=503, detail="Cơ sở dữ liệu Quiz tạm thời không khả dụng")
 
     return {
+        "era_id": era_id,
+        "event_id": event_id,
+        "excluded_count": len(excluded),
         "total_questions": len(questions),
         "questions": [serialize_question(q) for q in questions],
     }
@@ -201,13 +282,13 @@ def get_random_questions(
 def save_quiz_result(
     req: QuizResultCreateRequest,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Lưu kết quả làm bài Quiz/Ôn tập cho chính người dùng đang đăng nhập."""
+    """Lưu kết quả làm bài Quiz/Ôn tập cho người dùng."""
     check_rate_limit(request, "quiz_results_create", max_calls=30, window_sec=60)
-    user_id = assert_same_user(current_user, req.id_user)
+    user_id = resolve_actor_user_id(current_user, req.id_user)
 
     if req.tong_so_cau <= 0:
         raise HTTPException(status_code=400, detail="Tổng số câu phải lớn hơn 0")
@@ -272,17 +353,27 @@ def save_quiz_result(
 def get_user_quiz_results(
     user_id: uuid.UUID,
     event_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc lịch sử theo 1 sự kiện cụ thể"),
-    limit: int = Query(20, ge=1, le=100, description="Số lần làm bài gần nhất"),
-    current_user: User = Depends(get_current_user),
+    loai_quiz: Optional[str] = Query(None, max_length=30, description="Lọc theo loại bài: EVENT_QUIZ hoặc ON_TAP"),
+    page: int = Query(1, ge=1, le=10000, description="Trang hiện tại (bắt đầu từ 1)"),
+    limit: int = Query(20, ge=1, le=100, description="Số lần làm bài mỗi trang"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Lấy thống kê tiến độ làm Quiz và lịch sử gần nhất bằng truy vấn tổng hợp SQL (không tải toàn bảng vào RAM)."""
-    assert_same_user(current_user, user_id)
+    """Lấy thống kê tiến độ làm Quiz và lịch sử phân trang bằng truy vấn tổng hợp SQL."""
+    actor_id = resolve_actor_user_id(current_user, user_id)
+
+    normalized_type = None
+    if loai_quiz is not None and loai_quiz.strip():
+        normalized_type = loai_quiz.strip().upper()
+        if normalized_type not in ("EVENT_QUIZ", "ON_TAP"):
+            raise HTTPException(status_code=400, detail="loai_quiz chỉ hỗ trợ 'EVENT_QUIZ' hoặc 'ON_TAP'")
 
     try:
-        filters = [KetQuaQuiz.id_user == user_id]
+        filters = [KetQuaQuiz.id_user == actor_id]
         if event_id is not None:
             filters.append(KetQuaQuiz.id_sukien == event_id)
+        if normalized_type is not None:
+            filters.append(KetQuaQuiz.loai_quiz == normalized_type)
 
         agg_row = (
             quiz_db.query(
@@ -301,15 +392,17 @@ def get_user_quiz_results(
             .order_by(KetQuaQuiz.id_sukien.asc())
             .all()
         )
-        recent_attempts = (
+        offset = (page - 1) * limit
+        paged_attempts = (
             quiz_db.query(KetQuaQuiz)
             .filter(*filters)
             .order_by(KetQuaQuiz.completed_at.desc(), KetQuaQuiz.id.desc())
+            .offset(offset)
             .limit(limit)
             .all()
         )
     except SQLAlchemyError:
-        logger.exception("Lỗi đọc kết quả quiz cho user %s", user_id)
+        logger.exception("Lỗi đọc kết quả quiz cho user %s", actor_id)
         quiz_db.rollback()
         raise HTTPException(status_code=503, detail="Cơ sở dữ liệu Quiz tạm thời không khả dụng")
 
@@ -320,13 +413,17 @@ def get_user_quiz_results(
     completed_event_ids = [r[0] for r in completed_rows]
 
     return {
-        "user_id": str(user_id),
+        "user_id": str(actor_id),
+        "loai_quiz": normalized_type,
+        "page": page,
+        "limit": limit,
+        "has_more": (offset + len(paged_attempts)) < total_attempts,
         "total_attempts": total_attempts,
         "passed_attempts": passed_attempts,
         "average_percentage": avg_percentage,
         "best_percentage": best_percentage,
         "completed_event_ids": completed_event_ids,
-        "history": [serialize_quiz_result(a) for a in recent_attempts],
+        "history": [serialize_quiz_result(a) for a in paged_attempts],
     }
 
 
@@ -418,6 +515,7 @@ def get_forum_overview(
         meta = event_meta.get(c.id_sukien, {})
         item["ten_sukien"] = meta.get("ten_sukien")
         item["nam_dien_ra"] = meta.get("nam_dien_ra")
+        item["thumbnail_url"] = meta.get("thumbnail_url")
         recent_comments.append(item)
 
     return {
@@ -468,13 +566,13 @@ def get_event_comments(
 def create_comment(
     req: CommentCreateRequest,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Đăng bình luận mới cho một sự kiện lịch sử (yêu cầu đăng nhập)."""
+    """Đăng bình luận mới cho một sự kiện lịch sử."""
     check_rate_limit(request, "comments_create", max_calls=20, window_sec=60)
-    user_id = assert_same_user(current_user, req.id_user)
+    user_id = resolve_actor_user_id(current_user, req.id_user, require_db_user=db)
 
     clean_content = req.noi_dung.strip()
     if not clean_content:
@@ -483,6 +581,7 @@ def create_comment(
     try:
         if not db.query(SuKien.id).filter(SuKien.id == req.id_sukien).first():
             raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện lịch sử để bình luận")
+        author = current_user or db.query(User).filter(User.id == user_id).first()
     except HTTPException:
         raise
     except SQLAlchemyError:
@@ -490,7 +589,8 @@ def create_comment(
         db.rollback()
         raise HTTPException(status_code=503, detail="Cơ sở dữ liệu sự kiện tạm thời không khả dụng")
 
-    display_name = (req.ten_hien_thi.strip() if req.ten_hien_thi else None) or current_user.ho_ten or current_user.username
+    fallback_name = (author.ho_ten or author.username) if author else "Người dùng"
+    display_name = (req.ten_hien_thi.strip() if req.ten_hien_thi else None) or fallback_name
     display_name = display_name[:100]
 
     comment = BinhLuan(
@@ -522,12 +622,12 @@ def update_comment(
     req: CommentUpdateRequest,
     request: Request,
     comment_id: int = Path(..., ge=PG_INT_MIN, le=PG_INT_MAX),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     quiz_db: Session = Depends(get_quiz_db),
 ):
     """Chỉnh sửa nội dung bình luận của chính người dùng."""
     check_rate_limit(request, "comments_update", max_calls=20, window_sec=60)
-    user_id = assert_same_user(current_user, req.id_user)
+    user_id = resolve_actor_user_id(current_user, req.id_user)
 
     clean_content = req.noi_dung.strip()
     if not clean_content:
@@ -565,18 +665,19 @@ def delete_comment(
     request: Request,
     comment_id: int = Path(..., ge=PG_INT_MIN, le=PG_INT_MAX),
     user_id: Optional[uuid.UUID] = Query(None, description="Tùy chọn: phải khớp chủ tài khoản từ Bearer token"),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     quiz_db: Session = Depends(get_quiz_db),
 ):
     """Xóa bình luận của chính người dùng (hoặc quản trị viên)."""
     check_rate_limit(request, "comments_delete", max_calls=20, window_sec=60)
-    actor_id = assert_same_user(current_user, user_id)
+    actor_id = resolve_actor_user_id(current_user, user_id)
+    is_admin = bool(current_user is not None and (current_user.role or "").upper() == "ADMIN")
 
     try:
         comment = quiz_db.query(BinhLuan).filter(BinhLuan.id == comment_id).first()
         if not comment:
             raise HTTPException(status_code=404, detail="Không tìm thấy bình luận")
-        if comment.id_user != actor_id and (current_user.role or "").upper() != "ADMIN":
+        if comment.id_user != actor_id and not is_admin:
             raise HTTPException(status_code=403, detail="Bạn không có quyền xóa bình luận này")
 
         quiz_db.delete(comment)

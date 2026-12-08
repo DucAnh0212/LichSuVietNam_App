@@ -6,15 +6,12 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy import and_, case, func, or_
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from auth_utils import (
-    assert_same_user,
-    get_current_user,
     get_optional_current_user,
     resolve_optional_user_id,
 )
@@ -33,12 +30,10 @@ from deps import (
     PG_INT_MIN,
     apply_theme_filter,
     base_event_card_query,
-    check_rate_limit,
     escape_ilike,
     get_cached_featured_events,
     get_cached_overview_base,
     get_db,
-    get_era_flow_for_era_id,
     get_quiz_db,
     get_thumbnail_subquery,
     normalize_theme,
@@ -62,11 +57,6 @@ _ERA_CONTEXT_LOCK = threading.Lock()
 def clear_era_context_cache() -> None:
     with _ERA_CONTEXT_LOCK:
         _ERA_CONTEXT_CACHE.clear()
-
-
-class BookmarkToggleRequest(BaseModel):
-    id_user: Optional[uuid.UUID] = None
-    id_sukien: int = Field(..., ge=PG_INT_MIN, le=PG_INT_MAX)
 
 
 def _fetch_era_boundary_events(db: Session, era_id: int, take_last: bool, limit: int = 2) -> list:
@@ -276,6 +266,8 @@ def search_timeline_multi_tier(
                 era_item["next_era"] = (
                     serialize_era_brief(ordered_eras[idx + 1]) if idx + 1 < len(ordered_eras) else None
                 )
+                era_ctx = get_era_context(era["id"], db=db)
+                era_item["backbone_events"] = era_ctx["current_era"]["backbone_events"]
                 matched_eras.append(era_item)
 
     # 2. Tìm Sự kiện khớp từ khóa/năm/giai đoạn/chủ đề
@@ -301,123 +293,7 @@ def search_timeline_multi_tier(
     }
 
 
-# 3. DANH SÁCH YÊU THÍCH (BOOKMARKS)
-@router.post("/api/v1/bookmarks/toggle", tags=["Bookmarks (Danh sách yêu thích)"])
-def toggle_bookmark(
-    req: BookmarkToggleRequest,
-    request: Request,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """Lưu hoặc bỏ lưu một sự kiện vào bảng danh_sach_yeu_thich của người dùng đang đăng nhập."""
-    check_rate_limit(request, "bookmarks_toggle", max_calls=60, window_sec=60)
-    user_id = assert_same_user(current_user, req.id_user)
-
-    if not db.query(SuKien.id).filter(SuKien.id == req.id_sukien).first():
-        raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
-
-    try:
-        existing = (
-            db.query(DanhSachYeuThich)
-            .filter(
-                DanhSachYeuThich.id_user == user_id,
-                DanhSachYeuThich.id_sukien == req.id_sukien,
-            )
-            .first()
-        )
-        if existing:
-            db.delete(existing)
-            db.commit()
-            return {
-                "bookmarked": False,
-                "message": "Đã bỏ lưu sự kiện khỏi danh sách yêu thích",
-                "id_user": str(user_id),
-                "id_sukien": req.id_sukien,
-            }
-
-        new_bm = DanhSachYeuThich(id_user=user_id, id_sukien=req.id_sukien)
-        db.add(new_bm)
-        db.commit()
-        return {
-            "bookmarked": True,
-            "message": "Đã lưu sự kiện vào danh sách yêu thích",
-            "id_user": str(user_id),
-            "id_sukien": req.id_sukien,
-        }
-    except IntegrityError:
-        db.rollback()
-        return {
-            "bookmarked": True,
-            "message": "Sự kiện đã nằm trong danh sách yêu thích",
-            "id_user": str(user_id),
-            "id_sukien": req.id_sukien,
-        }
-    except SQLAlchemyError:
-        logger.exception("Lỗi cập nhật danh_sach_yeu_thich cho user %s", user_id)
-        db.rollback()
-        raise HTTPException(
-            status_code=503,
-            detail="Không thể cập nhật danh sách yêu thích",
-        )
-
-
-@router.get("/api/v1/bookmarks/{user_id}", tags=["Bookmarks (Danh sách yêu thích)"])
-def get_user_bookmarks(
-    user_id: uuid.UUID,
-    limit: int = Query(50, ge=1, le=200),
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """Lấy danh sách các sự kiện lịch sử người dùng đã lưu yêu thích."""
-    assert_same_user(current_user, user_id)
-
-    thumb_sub = get_thumbnail_subquery(db)
-    try:
-        rows = (
-            db.query(
-                DanhSachYeuThich.created_at,
-                SuKien.id,
-                SuKien.id_giai_doan,
-                GiaiDoanLichSu.ten_giai_doan,
-                GiaiDoanLichSu.loai_hinh,
-                SuKien.ten_sukien,
-                SuKien.nam_dien_ra,
-                SuKien.thang_dien_ra,
-                SuKien.ngay_dien_ra,
-                SuKien.noi_dung_tom_tat,
-                thumb_sub.c.thumbnail_url,
-            )
-            .join(SuKien, DanhSachYeuThich.id_sukien == SuKien.id)
-            .outerjoin(GiaiDoanLichSu, SuKien.id_giai_doan == GiaiDoanLichSu.id)
-            .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
-            .filter(DanhSachYeuThich.id_user == user_id)
-            .order_by(DanhSachYeuThich.created_at.desc(), SuKien.id.desc())
-            .limit(limit)
-            .all()
-        )
-    except SQLAlchemyError:
-        logger.exception("Lỗi đọc danh_sach_yeu_thich cho user %s", user_id)
-        db.rollback()
-        raise HTTPException(
-            status_code=503,
-            detail="Không thể tải danh sách yêu thích",
-        )
-
-    bookmarks = []
-    for r in rows:
-        item = serialize_event_card(r)
-        item["id_sukien"] = r.id
-        item["saved_at"] = r.created_at
-        bookmarks.append(item)
-
-    return {
-        "user_id": str(user_id),
-        "total_bookmarks": len(bookmarks),
-        "bookmarks": bookmarks,
-    }
-
-
-# 4. API TỔNG HỢP TRANG CHỦ (1 REQUEST DUY NHẤT CHO TOÀN BỘ HOME SCREEN)
+# 3. API TỔNG HỢP TRANG CHỦ (1 REQUEST DUY NHẤT CHO TOÀN BỘ HOME SCREEN; BOOKMARKS NẰM Ở routers/bookmarks.py - DB 2)
 @router.get("/api/v1/home/feed", tags=["Home Feed"])
 def get_home_feed(
     user_id: Optional[uuid.UUID] = Query(None, description="Tùy chọn: phải khớp Bearer token nếu truyền"),
@@ -497,14 +373,14 @@ def get_home_feed(
         )
         try:
             bookmarks_count = (
-                db.query(func.count(DanhSachYeuThich.id_sukien))
+                quiz_db.query(func.count(DanhSachYeuThich.id_sukien))
                 .filter(DanhSachYeuThich.id_user == effective_user_id)
                 .scalar()
                 or 0
             )
         except SQLAlchemyError:
-            logger.warning("Lỗi đếm bookmark cho user %s", effective_user_id, exc_info=True)
-            db.rollback()
+            logger.warning("Lỗi đếm bookmark trên DB 2 cho user %s", effective_user_id, exc_info=True)
+            quiz_db.rollback()
             bookmarks_count = 0
 
         # Chỉ đẩy vào "Tiếp tục đọc" các bài thực sự đang đọc dở (0% < tiến độ < 100%)

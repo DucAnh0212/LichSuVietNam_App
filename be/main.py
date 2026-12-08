@@ -20,6 +20,7 @@ import deps
 from auth_utils import get_optional_current_user, resolve_optional_user_id
 from database_config import (
     Base,
+    BinhLuan,
     CauHoiOnTap,
     CauHoiQuiz,
     DanhSachYeuThich,
@@ -29,7 +30,7 @@ from database_config import (
     SuKien,
     TienTrinhDoc,
     User,
-    engine,
+    quiz_engine,
 )
 from deps import (
     PG_INT_MAX,
@@ -47,6 +48,7 @@ from deps import (
     serialize_question,
 )
 from routers.auth import router as auth_router
+from routers.bookmarks import router as bookmarks_router
 from routers.home_context import (
     router as home_context_router,
     search_events_rows,
@@ -58,16 +60,16 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Đảm bảo bảng mới danh_sach_yeu_thich được tạo tự động khi khởi chạy server thực tế
-    if os.getenv("SKIP_AUTO_CREATE_TABLES") != "1":
+    # Đảm bảo bảng danh_sach_yeu_thich được tạo tự động trên DB 2 khi khởi chạy server thực tế
+    if os.getenv("SKIP_AUTO_CREATE_TABLES") != "1" and not _app.dependency_overrides:
         try:
             Base.metadata.create_all(
-                bind=engine,
+                bind=quiz_engine,
                 tables=[DanhSachYeuThich.__table__],
                 checkfirst=True,
             )
         except SQLAlchemyError:
-            logger.exception("Không thể kiểm tra/khởi tạo bảng danh_sach_yeu_thich khi startup")
+            logger.exception("Không thể kiểm tra/khởi tạo bảng danh_sach_yeu_thich trên DB 2 khi startup")
     yield
 
 
@@ -520,12 +522,20 @@ def stream_timeline_events(
 @app.get("/api/v1/timeline/year-detail/{year}", tags=["Timeline (Pinch-to-Zoom)"])
 def get_year_month_breakdown(
     year: int = Path(..., ge=PG_INT_MIN, le=PG_INT_MAX),
+    theme: Optional[str] = Query(None, description="Lọc theo chủ đề lịch sử: all, battle, uprising, dynasty, culture"),
+    user_id: Optional[uuid.UUID] = Query(None, description="Tùy chọn: ID người dùng để gắn cờ is_completed"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
+    effective_user_id = resolve_optional_user_id(current_user, user_id)
+    normalized_theme = normalize_theme(theme)
+
+    q = base_event_card_query(db).filter(SuKien.nam_dien_ra == year)
+    if normalized_theme:
+        q = apply_theme_filter(q, normalized_theme)
+
     events = (
-        base_event_card_query(db)
-        .filter(SuKien.nam_dien_ra == year)
-        .order_by(
+        q.order_by(
             SuKien.thang_dien_ra.asc().nulls_last(),
             SuKien.ngay_dien_ra.asc().nulls_last(),
             SuKien.id.asc(),
@@ -535,6 +545,20 @@ def get_year_month_breakdown(
 
     if not events:
         raise HTTPException(status_code=404, detail=f"Không có sự kiện nào trong năm {year}")
+
+    completed_ids = set()
+    if effective_user_id is not None:
+        returned_ids = [e.id for e in events]
+        completed_rows = (
+            db.query(TienTrinhDoc.id_sukien)
+            .filter(
+                TienTrinhDoc.id_user == effective_user_id,
+                TienTrinhDoc.id_sukien.in_(returned_ids),
+                TienTrinhDoc.da_hoan_thanh == True,
+            )
+            .all()
+        )
+        completed_ids = {r.id_sukien for r in completed_rows}
 
     has_month_data = any(e.thang_dien_ra is not None for e in events)
     months_dict = defaultdict(list)
@@ -553,12 +577,14 @@ def get_year_month_breakdown(
                 "id": e.id,
                 "id_giai_doan": e.id_giai_doan,
                 "ten_giai_doan": e.ten_giai_doan,
+                "loai_hinh": e.loai_hinh,
                 "ten_sukien": e.ten_sukien,
                 "nam_dien_ra": e.nam_dien_ra,
                 "thang_dien_ra": e.thang_dien_ra,
                 "ngay_dien_ra": e.ngay_dien_ra,
                 "noi_dung_tom_tat": e.noi_dung_tom_tat,
                 "thumbnail_url": e.thumbnail_url,
+                "is_completed": e.id in completed_ids,
             }
         )
 
@@ -566,6 +592,7 @@ def get_year_month_breakdown(
 
     return {
         "year": year,
+        "theme": normalized_theme or "all",
         "id_giai_doan": events[0].id_giai_doan,
         "ten_giai_doan": events[0].ten_giai_doan,
         "loai_hinh": events[0].loai_hinh,
@@ -592,10 +619,15 @@ def search_events(
     from_year: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc từ năm (VD: -257 hoặc 938)"),
     to_year: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc đến năm (VD: 1975)"),
     theme: Optional[str] = Query(None, description="Lọc chủ đề: all, battle, uprising, dynasty, culture"),
+    category: Optional[str] = Query(None, description="Alias tương thích của theme (VD: category=battle)"),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    normalized_theme = normalize_theme(theme)
+    norm_theme = normalize_theme(theme)
+    norm_category = normalize_theme(category)
+    if norm_theme and norm_category and norm_theme != norm_category:
+        raise HTTPException(status_code=400, detail="Tham số theme và category không được mâu thuẫn nhau")
+    normalized_theme = norm_theme or norm_category
     clean_q = q.strip() if q else ""
     return search_events_rows(
         db=db,
@@ -827,7 +859,7 @@ def get_event_detail(
     if effective_user_id is not None:
         try:
             is_bookmarked = (
-                db.query(DanhSachYeuThich.id_sukien)
+                quiz_db.query(DanhSachYeuThich.id_sukien)
                 .filter(
                     DanhSachYeuThich.id_user == effective_user_id,
                     DanhSachYeuThich.id_sukien == event_id,
@@ -836,9 +868,22 @@ def get_event_detail(
                 is not None
             )
         except SQLAlchemyError:
-            logger.warning("Lỗi kiểm tra bookmark cho user %s event %s", effective_user_id, event_id, exc_info=True)
-            db.rollback()
+            logger.warning("Lỗi kiểm tra bookmark trên DB 2 cho user %s event %s", effective_user_id, event_id, exc_info=True)
+            quiz_db.rollback()
             is_bookmarked = False
+
+    comment_count = 0
+    try:
+        comment_count = (
+            quiz_db.query(func.count(BinhLuan.id))
+            .filter(BinhLuan.id_sukien == event_id)
+            .scalar()
+            or 0
+        )
+    except SQLAlchemyError:
+        logger.warning("Lỗi đếm bình luận trên DB 2 cho event %s", event_id, exc_info=True)
+        quiz_db.rollback()
+        comment_count = 0
 
     legacy_related = {k: v for k, v in related_grouped.items() if v}
 
@@ -857,6 +902,7 @@ def get_event_detail(
         "ngay_dien_ra": event.ngay_dien_ra,
         "reading_time_minutes": reading_time_minutes,
         "is_bookmarked": is_bookmarked,
+        "comment_count": int(comment_count),
         "noi_dung_tom_tat": event.noi_dung_tom_tat,
         "noi_dung_chi_tiet": event.noi_dung_chi_tiet if include_raw_content else None,
         "noi_dung_chi_tiet_linked": highlighted_content if include_raw_content else None,
@@ -989,6 +1035,20 @@ def get_offline_sync_pack(
                 cau_hoi_list = []
                 quiz_db_ok = False
 
+            # Chuẩn hóa chiều liên kết theo mốc năm để Room DB offline dựng đúng Tiền đề / Hệ quả
+            event_year_map = {ev.id: ev.nam_dien_ra for ev in events}
+
+            def _normalized_link_type(lk) -> str:
+                src_y = event_year_map.get(lk.id_sukien_goc)
+                dst_y = event_year_map.get(lk.id_sukien_lien_quan)
+                if src_y is None or dst_y is None:
+                    return lk.loai_lien_ket
+                if dst_y < src_y:
+                    return "TIEN_DE"
+                if dst_y > src_y:
+                    return "KET_QUA"
+                return "DONG_THOI"
+
             payload = {
                 "synced_at": int(time.time()),
                 "quiz_sync_complete": quiz_db_ok,
@@ -1025,7 +1085,7 @@ def get_offline_sync_pack(
                     {
                         "id_sukien_goc": lk.id_sukien_goc,
                         "id_sukien_lien_quan": lk.id_sukien_lien_quan,
-                        "loai_lien_ket": lk.loai_lien_ket,
+                        "loai_lien_ket": _normalized_link_type(lk),
                     }
                     for lk in links
                 ],
@@ -1056,4 +1116,5 @@ def get_offline_sync_pack(
 # 5. ĐĂNG KÝ CÁC ROUTER
 app.include_router(auth_router)
 app.include_router(quiz_comments_router)
+app.include_router(bookmarks_router)
 app.include_router(home_context_router)

@@ -15,7 +15,10 @@ from auth_utils import (
     create_refresh_token,
     decode_token,
     get_current_user,
+    get_optional_current_user,
     hash_password,
+    is_jwt_enforced,
+    resolve_actor_user_id,
     revoke_jti,
     verify_password,
 )
@@ -197,17 +200,33 @@ def get_current_session(current_user: User = Depends(get_current_user)):
 @router.get("/api/v1/auth/session/{user_id}", tags=["Auth"])
 def verify_saved_session(
     user_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
 ):
-    """Giữ đường dẫn tương thích ngược nhưng bắt buộc Bearer token khớp đúng chủ tài khoản."""
-    assert_same_user(current_user, user_id)
+    """Kiểm tra phiên đăng nhập: bắt buộc Bearer khi AUTH_ENFORCE_JWT=1; tương thích ngược client cũ khi =0."""
+    if current_user is not None:
+        assert_same_user(current_user, user_id)
+        target_user = current_user
+    else:
+        if is_jwt_enforced():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Vui lòng đăng nhập (thiếu header Authorization: Bearer <token>)",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        target_user = db.query(User).filter(User.id == user_id).first()
+        if not target_user or not target_user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa",
+            )
     return {
         "valid": True,
-        "user_id": str(current_user.id),
-        "username": current_user.username,
-        "email": current_user.email,
-        "ho_ten": current_user.ho_ten,
-        "role": current_user.role,
+        "user_id": str(target_user.id),
+        "username": target_user.username,
+        "email": target_user.email,
+        "ho_ten": target_user.ho_ten,
+        "role": target_user.role,
     }
 
 
@@ -215,11 +234,11 @@ def verify_saved_session(
 def save_reading_progress(
     req: ProgressUpdateRequest,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
     check_rate_limit(request, "reading_progress_write", max_calls=60, window_sec=60)
-    user_id = assert_same_user(current_user, req.id_user)
+    user_id = resolve_actor_user_id(current_user, req.id_user, require_db_user=db)
 
     if not db.query(SuKien.id).filter(SuKien.id == req.id_sukien).first():
         raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
@@ -296,10 +315,10 @@ def save_reading_progress(
 def get_user_reading_summary(
     user_id: uuid.UUID,
     limit: int = Query(10, ge=1, le=50, description="Số bài vừa đọc gần đây muốn hiển thị"),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
-    assert_same_user(current_user, user_id)
+    user_id = resolve_actor_user_id(current_user, user_id, require_db_user=db)
 
     total_system_events = db.query(func.count(SuKien.id)).scalar() or 0
 
@@ -383,10 +402,10 @@ def get_user_reading_summary(
 def get_reading_progress(
     user_id: uuid.UUID,
     event_id: int = Path(..., ge=PG_INT_MIN, le=PG_INT_MAX),
-    current_user: User = Depends(get_current_user),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
-    assert_same_user(current_user, user_id)
+    user_id = resolve_actor_user_id(current_user, user_id)
 
     progress = (
         db.query(TienTrinhDoc)
