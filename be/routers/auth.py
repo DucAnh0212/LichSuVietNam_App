@@ -144,7 +144,6 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
 @router.post("/api/v1/auth/refresh", tags=["Auth"])
 def refresh_session(req: RefreshTokenRequest, request: Request, db: Session = Depends(get_db)):
-    """Đổi refresh token hợp lệ lấy cặp access/refresh token mới (xoay vòng token cũ)."""
     check_rate_limit(request, "auth_refresh", max_calls=20, window_sec=60)
     payload = decode_token(req.refresh_token, expected_type="refresh")
     user_id = uuid.UUID(payload["sub"])
@@ -165,7 +164,6 @@ def logout(
     req: Optional[LogoutRequest] = Body(default=None),
     current_user: User = Depends(get_current_user),
 ):
-    """Đăng xuất và thu hồi access token hiện tại (kèm refresh token nếu client gửi lên)."""
     auth_header = request.headers.get("authorization", "")
     parts = auth_header.split(None, 1)
     if len(parts) == 2 and parts[0].lower() == "bearer":
@@ -186,7 +184,6 @@ def logout(
 
 @router.get("/api/v1/auth/me", tags=["Auth"])
 def get_current_session(current_user: User = Depends(get_current_user)):
-    """Kiểm tra phiên hiện tại bằng Bearer token (thay thế tra cứu theo user_id không xác thực)."""
     return {
         "valid": True,
         "user_id": str(current_user.id),
@@ -203,7 +200,6 @@ def verify_saved_session(
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
-    """Kiểm tra phiên đăng nhập: bắt buộc Bearer khi AUTH_ENFORCE_JWT=1; tương thích ngược client cũ khi =0."""
     if current_user is not None:
         assert_same_user(current_user, user_id)
         target_user = current_user

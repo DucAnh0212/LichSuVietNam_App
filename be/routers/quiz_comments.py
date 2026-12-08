@@ -59,7 +59,6 @@ class CommentUpdateRequest(BaseModel):
 
 
 def serialize_quiz_result(r: KetQuaQuiz) -> dict:
-    """Chuẩn hóa dữ liệu kết quả làm bài Quiz."""
     return {
         "id": r.id,
         "id_user": str(r.id_user),
@@ -74,7 +73,6 @@ def serialize_quiz_result(r: KetQuaQuiz) -> dict:
 
 
 def serialize_comment(c: BinhLuan, viewer_user_id: Optional[uuid.UUID] = None) -> dict:
-    """Chuẩn hóa dữ liệu bình luận cho màn hình diễn đàn."""
     return {
         "id": c.id,
         "id_sukien": c.id_sukien,
@@ -88,7 +86,6 @@ def serialize_comment(c: BinhLuan, viewer_user_id: Optional[uuid.UUID] = None) -
 
 
 def _parse_exclude_ids(exclude_ids: Optional[str]) -> List[int]:
-    """Chuyển chuỗi '1,2,3' thành danh sách ID INT4 hợp lệ để lọc không lặp câu hỏi."""
     if not exclude_ids or not exclude_ids.strip():
         return []
     parsed: List[int] = []
@@ -120,7 +117,6 @@ def _build_review_question_base_query(
     era_id: Optional[int] = None,
     event_id: Optional[int] = None,
 ):
-    """Dựng query lọc câu hỏi ôn tập theo thời kỳ / sự kiện (cô lập lỗi DB 1 và kiểm tra era_id tồn tại)."""
     query = quiz_db.query(CauHoiOnTap)
     if era_id is not None:
         try:
@@ -159,7 +155,6 @@ def get_event_quiz(
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_quiz_db),
 ):
-    """Lấy câu hỏi Quiz dành riêng cho 1 sự kiện từ bảng cau_hoi_quiz (kèm user_status nếu có)."""
     effective_user_id = resolve_optional_user_id(current_user, user_id)
 
     try:
@@ -243,7 +238,6 @@ def get_random_questions(
     quiz_db: Session = Depends(get_quiz_db),
     main_db: Session = Depends(get_db),
 ):
-    """Lấy ngẫu nhiên N câu hỏi ôn tập từ bảng cau_hoi_on_tap (hỗ trợ lọc thời kỳ/sự kiện & chống lặp)."""
     excluded = _parse_exclude_ids(exclude_ids)
     base_q = _build_review_question_base_query(quiz_db, main_db, era_id=era_id, event_id=event_id)
     if base_q is None:
@@ -286,7 +280,6 @@ def save_quiz_result(
     db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Lưu kết quả làm bài Quiz/Ôn tập cho người dùng."""
     check_rate_limit(request, "quiz_results_create", max_calls=30, window_sec=60)
     user_id = resolve_actor_user_id(current_user, req.id_user)
 
@@ -359,7 +352,6 @@ def get_user_quiz_results(
     current_user: Optional[User] = Depends(get_optional_current_user),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Lấy thống kê tiến độ làm Quiz và lịch sử phân trang bằng truy vấn tổng hợp SQL."""
     actor_id = resolve_actor_user_id(current_user, user_id)
 
     normalized_type = None
@@ -438,7 +430,6 @@ def get_forum_overview(
     db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Tổng hợp cho tab Diễn đàn: các sự kiện đang thảo luận sôi nổi nhất và luồng bình luận mới nhất kèm tên sự kiện."""
     viewer_id = current_user.id if current_user is not None else None
     try:
         total_comments = quiz_db.query(func.count(BinhLuan.id)).scalar() or 0
@@ -536,7 +527,6 @@ def get_event_comments(
     current_user: Optional[User] = Depends(get_optional_current_user),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Lấy danh sách bình luận theo sự kiện có phân trang."""
     viewer_id = current_user.id if current_user is not None else None
     try:
         base_query = quiz_db.query(BinhLuan).filter(BinhLuan.id_sukien == event_id)
@@ -570,7 +560,6 @@ def create_comment(
     db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Đăng bình luận mới cho một sự kiện lịch sử."""
     check_rate_limit(request, "comments_create", max_calls=20, window_sec=60)
     user_id = resolve_actor_user_id(current_user, req.id_user, require_db_user=db)
 
@@ -625,7 +614,6 @@ def update_comment(
     current_user: Optional[User] = Depends(get_optional_current_user),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Chỉnh sửa nội dung bình luận của chính người dùng."""
     check_rate_limit(request, "comments_update", max_calls=20, window_sec=60)
     user_id = resolve_actor_user_id(current_user, req.id_user)
 
@@ -668,7 +656,6 @@ def delete_comment(
     current_user: Optional[User] = Depends(get_optional_current_user),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Xóa bình luận của chính người dùng (hoặc quản trị viên)."""
     check_rate_limit(request, "comments_delete", max_calls=20, window_sec=60)
     actor_id = resolve_actor_user_id(current_user, user_id)
     is_admin = bool(current_user is not None and (current_user.role or "").upper() == "ADMIN")

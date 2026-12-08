@@ -156,7 +156,6 @@ THEME_KEYWORDS = {
 
 
 def normalize_theme(theme: Optional[str]) -> Optional[str]:
-    """Chuẩn hóa tham số lọc chủ đề lịch sử; None hoặc 'all' là không lọc."""
     if theme is None:
         return None
     cleaned = theme.strip().lower()
@@ -172,7 +171,6 @@ def normalize_theme(theme: Optional[str]) -> Optional[str]:
 
 
 def apply_theme_filter(query, theme: Optional[str]):
-    """Áp dụng bộ lọc chủ đề theo từ khóa lên truy vấn bảng SuKien."""
     normalized = normalize_theme(theme)
     if not normalized:
         return query
@@ -256,7 +254,6 @@ def serialize_event_card(row) -> dict:
 
 
 def serialize_question(q) -> dict:
-    """Chuẩn hóa dữ liệu câu hỏi trắc nghiệm từ bảng cau_hoi_quiz hoặc cau_hoi_on_tap."""
     return {
         "id": q.id,
         "id_sukien": q.id_sukien,
@@ -329,7 +326,6 @@ def get_cached_overview_base(db: Session) -> list[dict]:
 
 
 def get_era_flow_for_era_id(db: Session, era_id: Optional[int]) -> dict:
-    """Trả bộ 3 Thời kỳ liền trước - Hiện tại - Kế tiếp từ cache chung (0 truy vấn thừa)."""
     if era_id is None:
         return {"previous_era": None, "current_era": None, "next_era": None}
     ordered_eras = get_cached_overview_base(db)

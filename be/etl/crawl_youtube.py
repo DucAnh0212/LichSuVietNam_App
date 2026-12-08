@@ -149,10 +149,6 @@ def evaluate_video_relevance(
     event_year: int = None,
     era_name: str = None,
 ):
-    """
-    Đánh giá mức độ liên quan của video với sự kiện lịch sử Việt Nam.
-    Trả về tuple: (is_valid: bool, is_trusted: bool, reason: str)
-    """
     clean_title = html.unescape(raw_title or "").strip()
     title_lower = clean_title.lower()
     channel_lower = (channel_name or "").strip().lower()
@@ -471,11 +467,6 @@ def run_youtube_crawler(videos_per_event: int = 3):
 
 
 def clean_irrelevant_videos(apply: bool = False, sample_limit: int = 40, event_id: int = None) -> int:
-    """
-    Quét toàn bộ bản ghi YOUTUBE_VIDEO trong bảng media (0 tốn quota API).
-    - apply=False (--clean-dry-run): chỉ in báo cáo các video lệch chủ đề.
-    - apply=True (--clean / --clean-only): xóa các video lệch chủ đề khỏi bảng media.
-    """
     db = SessionLocal()
     try:
         query = (

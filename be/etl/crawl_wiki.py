@@ -396,7 +396,6 @@ def fetch_wiki_article_rich(title: str, max_link_pages: int = 5):
 
 
 def extract_title_year_constraint(title: str) -> tuple[Optional[int], Optional[int]]:
-    """Trích khoảng năm (min_year, max_year) rõ ràng ngay trên tiêu đề sự kiện (VD: (1377) hoặc (1367–1396))."""
     if not title:
         return None, None
 
@@ -431,7 +430,6 @@ def extract_title_year_constraint(title: str) -> tuple[Optional[int], Optional[i
 
 
 def is_offtopic_contemporary_title(title: str, year: Optional[int] = None) -> Optional[str]:
-    """Nhận diện bài thời sự đương đại lạc tông (sau 2020 hoặc tin chính trị/vụ án/thể thao từ 2000 trở lại)."""
     if year is not None and year > MAX_HISTORICAL_YEAR:
         return f"year_after_{MAX_HISTORICAL_YEAR}"
 
@@ -503,7 +501,6 @@ def auto_detect_date(title: str, raw_text: str, infobox_date_text: str = ""):
 
 
 def find_era_id(year: int, eras_list, month: Optional[int] = None, day: Optional[int] = None) -> Optional[int]:
-    """Ánh xạ mốc (năm, tháng, ngày) vào đúng giai đoạn, xử lý chính xác các năm giao thời."""
     matching = [e for e in eras_list if e.nam_bat_dau <= year <= e.nam_ket_thuc]
     if not matching:
         return None

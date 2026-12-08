@@ -89,7 +89,6 @@ def search_events_rows(
     limit: int,
     matched_era_ids: Optional[list[int]] = None,
 ) -> list[dict]:
-    """Hàm tìm kiếm sự kiện dùng chung giữa /events/search và /timeline/search."""
     ev_query = base_event_card_query(db)
     if era_id is not None:
         ev_query = ev_query.filter(SuKien.id_giai_doan == era_id)
@@ -124,7 +123,6 @@ def get_era_context(
     era_id: int = Path(..., ge=PG_INT_MIN, le=PG_INT_MAX),
     db: Session = Depends(get_db),
 ):
-    """Trả Hồ sơ Thời đại chuẩn hóa: Tiền nhiệm, 3 mốc xương sống (Mở đầu/Tiêu biểu/Khép lại) và Kế thừa."""
     now = time.monotonic()
     cached = _ERA_CONTEXT_CACHE.get(era_id)
     if cached is not None and now < cached["expires_at"]:
@@ -238,7 +236,6 @@ def search_timeline_multi_tier(
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    """Tìm kiếm đa tầng trên Timeline: trả Hồ sơ Thời đại khớp (kèm Tiền nhiệm/Kế thừa) và danh sách Sự kiện."""
     normalized_theme = normalize_theme(theme)
     clean_q = q.strip() if q else ""
     year_val = parse_year_query(clean_q)
@@ -305,7 +302,6 @@ def get_home_feed(
     db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Gom toàn bộ dữ liệu Trang chủ trong 1 request: Thống kê thật, Ngày này năm xưa, Mini Quiz, Tiếp tục đọc, Nổi bật và 24 Thời kỳ."""
     effective_user_id = resolve_optional_user_id(current_user, user_id)
 
     now_vn = datetime.now(VN_TZ)

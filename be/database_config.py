@@ -25,7 +25,6 @@ load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 
 def _normalize_pg_url(url: str) -> str:
-    """Đảm bảo chuỗi kết nối luôn dùng driver psycopg2 đã cài trong requirements.txt."""
     cleaned = url.strip()
     if cleaned.startswith("postgres://"):
         return "postgresql+psycopg2://" + cleaned[len("postgres://"):]
@@ -237,7 +236,6 @@ class DanhSachYeuThich(Base):
 
 
 def get_thumbnail_subquery(db):
-    """Subquery dùng chung lấy 1 ảnh thumbnail đại diện cho mỗi sự kiện."""
     return (
         db.query(
             Media.id_sukien,
@@ -284,7 +282,6 @@ TUNG_INDEX_SQL = [
 
 
 def ensure_indexes(core_db_engine=engine, quiz_db_engine=quiz_engine) -> None:
-    """Tạo bổ sung các index còn thiếu trên bảng PostgreSQL đã tồn tại (idempotent)."""
     with core_db_engine.begin() as conn:
         for ddl in CORE_INDEX_SQL:
             conn.execute(text(ddl))

@@ -206,7 +206,6 @@ def estimate_reading_time_minutes(text: Optional[str]) -> int:
 
 
 def parse_article_sections(content: Optional[str]) -> list:
-    """Tách bài viết theo tiêu đề == ... == thành các mục đóng/mở gọn gàng, trích sẵn danh sách ảnh."""
     if not content or not content.strip():
         return []
 
@@ -261,7 +260,6 @@ def root_health_check():
 
 @app.get("/health/ready", tags=["Health Check"])
 def readiness_check():
-    """Kiểm tra kết nối thực tế tới cả Core DB và Quiz DB."""
     core_ok = False
     quiz_ok = False
 
@@ -646,7 +644,6 @@ def get_random_event(
     exclude_event_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Bỏ qua sự kiện vừa xem"),
     db: Session = Depends(get_db),
 ):
-    """Chọn ngẫu nhiên 1 sự kiện lịch sử chất lượng (ưu tiên có ảnh bìa & mốc <= 2020) cho nút Du Hành Ngẫu Nhiên."""
     normalized_theme = normalize_theme(theme)
     thumb_sub = get_thumbnail_subquery(db)
     base_q = base_event_card_query(db, thumb_sub=thumb_sub)

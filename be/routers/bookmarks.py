@@ -34,7 +34,6 @@ class BookmarkRequest(BaseModel):
 
 
 def _ensure_event_exists(db: Session, event_id: int) -> None:
-    """Đảm bảo sự kiện tồn tại trong CSDL chính trước khi thao tác bookmark."""
     try:
         exists = db.query(SuKien.id).filter(SuKien.id == event_id).first()
     except SQLAlchemyError:
@@ -46,7 +45,6 @@ def _ensure_event_exists(db: Session, event_id: int) -> None:
 
 
 def _load_event_metadata_map(db: Session, event_ids: List[int]) -> Dict[int, dict]:
-    """Lấy thông tin tóm tắt + giai đoạn + thumbnail cho tập event_ids."""
     if not event_ids:
         return {}
 
@@ -91,7 +89,6 @@ def _build_bookmark_items(
     bookmark_rows: List[DanhSachYeuThich],
     era_id: Optional[int] = None,
 ) -> List[dict]:
-    """Gắn thông tin sự kiện vào danh sách bản ghi bookmark theo đúng thứ tự."""
     if not bookmark_rows:
         return []
 
@@ -133,7 +130,6 @@ def toggle_bookmark(
     db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Bật hoặc tắt trạng thái yêu thích (bookmark) của người dùng cho một sự kiện."""
     check_rate_limit(request, "bookmarks_toggle", max_calls=60, window_sec=60)
     actor_id = resolve_actor_user_id(current_user, req.id_user)
     _ensure_event_exists(db, req.id_sukien)
@@ -205,7 +201,6 @@ def add_bookmark(
     db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Thêm sự kiện vào danh sách yêu thích (idempotent, an toàn khi đồng bộ offline lên server)."""
     check_rate_limit(request, "bookmarks_add", max_calls=60, window_sec=60)
     actor_id = resolve_actor_user_id(current_user, req.id_user)
     _ensure_event_exists(db, req.id_sukien)
@@ -277,7 +272,6 @@ def remove_bookmark(
     current_user: Optional[User] = Depends(get_optional_current_user),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Xóa sự kiện khỏi danh sách yêu thích của người dùng (idempotent)."""
     actor_id = resolve_actor_user_id(current_user, user_id)
 
     try:
@@ -326,7 +320,6 @@ def get_user_bookmarks(
     db: Session = Depends(get_db),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Lấy danh sách sự kiện yêu thích của người dùng kèm thông tin hiển thị cho Trang chủ."""
     actor_id = resolve_actor_user_id(current_user, user_id)
 
     try:
@@ -364,7 +357,6 @@ def get_bookmark_status(
     current_user: Optional[User] = Depends(get_optional_current_user),
     quiz_db: Session = Depends(get_quiz_db),
 ):
-    """Kiểm tra nhanh một sự kiện có đang được người dùng đánh dấu yêu thích hay không."""
     actor_id = resolve_actor_user_id(current_user, user_id)
 
     try:

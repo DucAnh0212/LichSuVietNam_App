@@ -37,7 +37,6 @@ _bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def hash_password(plain_password: str) -> str:
-    """Băm mật khẩu văn bản bằng thư viện bcrypt gốc (cost factor 12)."""
     # Giới hạn tối đa 72 bytes theo chuẩn thiết kế của thuật toán Bcrypt
     pwd_bytes = plain_password.encode("utf-8")[:72]
     salt = bcrypt.gensalt(rounds=12)
@@ -46,7 +45,6 @@ def hash_password(plain_password: str) -> str:
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """So khớp mật khẩu người dùng nhập với chuỗi hash trong database."""
     pwd_bytes = plain_password.encode("utf-8")[:72]
     hashed_bytes = hashed_password.encode("utf-8")
     try:
@@ -56,7 +54,6 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 
 def _get_jwt_secret() -> bytes:
-    """Đọc khóa ký JWT từ biến môi trường; từ chối khởi chạy ở production nếu thiếu hoặc yếu."""
     global _EPHEMERAL_SECRET
     env_secret = os.getenv("JWT_SECRET_KEY", "").strip()
     is_prod = os.getenv("APP_ENV", "").strip().lower() == "production"
@@ -102,7 +99,6 @@ def create_access_token(
     role: str = "USER",
     expires_seconds: Optional[int] = None,
 ) -> tuple[str, int]:
-    """Tạo JWT access token chuẩn RFC 7519 (HS256) và trả về (token, expires_in)."""
     ttl = expires_seconds if expires_seconds is not None else ACCESS_TOKEN_EXPIRE_SECONDS
     now = int(time.time())
     payload = {
@@ -120,7 +116,6 @@ def create_refresh_token(
     user_id: uuid.UUID,
     expires_seconds: Optional[int] = None,
 ) -> tuple[str, int]:
-    """Tạo JWT refresh token dài hạn dùng để làm mới phiên."""
     ttl = expires_seconds if expires_seconds is not None else REFRESH_TOKEN_EXPIRE_SECONDS
     now = int(time.time())
     payload = {
@@ -173,7 +168,6 @@ def clear_revoked_tokens() -> None:
 
 
 def decode_token(token: str, expected_type: str = "access") -> dict:
-    """Giải mã và xác thực chữ ký, thuật toán, hạn dùng, loại token và trạng thái thu hồi."""
     if not token or not isinstance(token, str):
         raise _auth_error("Thiếu token xác thực phiên")
 
@@ -235,7 +229,6 @@ def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    """Dependency bắt buộc có Bearer access token hợp lệ và tài khoản đang hoạt động."""
     if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
         raise _auth_error("Vui lòng đăng nhập (thiếu header Authorization: Bearer <token>)")
 
@@ -256,19 +249,16 @@ def get_optional_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
     db: Session = Depends(get_db),
 ) -> Optional[User]:
-    """Dependency tùy chọn: khách chưa gửi header -> None; đã gửi header thì phải hợp lệ."""
     if credentials is None:
         return None
     return get_current_user(credentials=credentials, db=db)
 
 
 def is_jwt_enforced() -> bool:
-    """Cờ chuyển tiếp AUTH_ENFORCE_JWT: 0 cho phép client Android cũ chưa gắn Bearer; 1 bắt buộc JWT 100%."""
     return os.getenv("AUTH_ENFORCE_JWT", "0").strip().lower() in ("1", "true", "yes", "on")
 
 
 def assert_same_user(current_user: User, target_user_id: Optional[uuid.UUID]) -> uuid.UUID:
-    """Đảm bảo người dùng chỉ thao tác trên tài nguyên thuộc sở hữu của chính mình."""
     if target_user_id is not None and current_user.id != target_user_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -282,7 +272,6 @@ def resolve_actor_user_id(
     target_user_id: Optional[uuid.UUID],
     require_db_user: Optional[Session] = None,
 ) -> uuid.UUID:
-    """Xác định user thực hiện thao tác: luôn kiểm tra chống IDOR khi có Bearer; hỗ trợ chuyển tiếp khi AUTH_ENFORCE_JWT=0."""
     if current_user is not None:
         return assert_same_user(current_user, target_user_id)
 
@@ -312,7 +301,6 @@ def resolve_optional_user_id(
     current_user: Optional[User],
     requested_user_id: Optional[uuid.UUID],
 ) -> Optional[uuid.UUID]:
-    """Cho phép khách gọi API công khai; chặn IDOR khi có Bearer và chỉ cho phép ?user_id không token ở chế độ chuyển tiếp."""
     if requested_user_id is not None:
         if current_user is not None:
             return assert_same_user(current_user, requested_user_id)

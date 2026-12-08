@@ -44,11 +44,6 @@ _BARE_YEAR_RE = re.compile(
 
 
 def clean_wiki_text(raw_text: str) -> str:
-    """
-    Làm sạch văn bản lấy từ Wikipedia:
-    1. Xóa các thẻ chú thích dạng [1], [2], [a], [cần dẫn nguồn], [sửa | sửa mã nguồn]...
-    2. Xóa khoảng trắng thừa, dòng trống liên tiếp.
-    """
     if not raw_text:
         return ""
 
@@ -93,10 +88,6 @@ def parse_historical_date(
     date_str: str,
     default_year: Optional[int] = None,
 ) -> Tuple[Optional[int], Optional[int], Optional[int]]:
-    """
-    Phân tích chuỗi thời gian của Wiki thành bộ 3 số nguyên: (nam, thang, ngay).
-    Hỗ trợ năm Trước Công Nguyên (TCN / TrCN -> Số âm) mà không nhầm số quân/số cuối đoạn văn.
-    """
     if not date_str or not date_str.strip():
         return (default_year, None, None)
 
@@ -151,11 +142,6 @@ def parse_historical_date(
 
 
 def split_summary_and_detail(full_clean_text: str, max_summary_chars: int = 350) -> Tuple[str, str]:
-    """
-    Tách văn bản thành 2 phần:
-    - noi_dung_tom_tat: Đoạn văn đầu tiên (giới hạn ký tự để hiển thị đẹp trên thẻ Card Timeline của Tín).
-    - noi_dung_chi_tiet: Toàn bộ bài viết đầy đủ.
-    """
     if not full_clean_text:
         return ("", "")
 

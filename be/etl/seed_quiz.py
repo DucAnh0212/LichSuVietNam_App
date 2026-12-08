@@ -403,7 +403,6 @@ def _resolve_event_id(
     keywords: Iterable[str],
     cache: Dict[Tuple[Optional[int], Tuple[str, ...]], Optional[int]],
 ) -> Optional[int]:
-    """Ánh xạ linh hoạt câu hỏi về đúng su_kien.id hiện có trong DB chính."""
     kw_tuple = tuple(keywords)
     cache_key = (event_year, kw_tuple)
     if cache_key in cache:
@@ -490,7 +489,6 @@ def _seed_question_table(
 
 
 def seed_quiz_bank(main_db: Session, quiz_db: Session) -> dict:
-    """Nạp idempotent bộ câu hỏi Quiz sự kiện và Ôn tập tổng hợp."""
     cache: Dict[Tuple[Optional[int], Tuple[str, ...]], Optional[int]] = {}
     quiz_ins, quiz_skip = _seed_question_table(
         main_db,
