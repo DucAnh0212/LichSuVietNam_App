@@ -1,122 +1,127 @@
-import uuid
+import logging
+import os
 import re
-import time
 import threading
-from collections import defaultdict, deque
-from typing import List, Optional
+import time
+import uuid
+from collections import defaultdict
+from contextlib import asynccontextmanager
+from typing import Optional
 
-from fastapi import FastAPI, Depends, HTTPException, Path, Query, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from pydantic import BaseModel, EmailStr, Field, field_validator
-from sqlalchemy import or_, func, tuple_
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.dialects.postgresql import insert
+from fastapi.responses import JSONResponse
+from sqlalchemy import func, text, tuple_
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
+import deps
+from auth_utils import get_optional_current_user, resolve_optional_user_id
 from database_config import (
-    engine,
-    GiaiDoanLichSu,
-    SuKien,
-    Media,
-    LienKetSuKien,
-    User,
-    TienTrinhDoc,
-    CauHoiQuiz,
+    Base,
     CauHoiOnTap,
+    CauHoiQuiz,
+    DanhSachYeuThich,
+    GiaiDoanLichSu,
+    LienKetSuKien,
+    Media,
+    SuKien,
+    TienTrinhDoc,
+    User,
+    engine,
 )
-from auth_utils import hash_password, verify_password
-from routers.quiz_comments import (
-    router as quiz_comments_router,
+from deps import (
+    PG_INT_MAX,
+    PG_INT_MIN,
+    apply_theme_filter,
+    base_event_card_query,
+    check_rate_limit,
+    get_cached_overview_base,
+    get_db,
+    get_era_flow_for_era_id,
     get_quiz_db,
+    get_thumbnail_subquery,
+    normalize_theme,
+    serialize_event_card,
     serialize_question,
 )
+from routers.auth import router as auth_router
+from routers.home_context import (
+    router as home_context_router,
+    search_events_rows,
+)
+from routers.quiz_comments import router as quiz_comments_router
 
-# Giới hạn số nguyên 32-bit (INT4) của PostgreSQL để tránh DataError 500
-PG_INT_MIN = -2_147_483_648
-PG_INT_MAX = 2_147_483_647
+logger = logging.getLogger(__name__)
 
-# Khởi tạo phiên làm việc
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Đảm bảo bảng mới danh_sach_yeu_thich được tạo tự động khi khởi chạy server thực tế
+    if os.getenv("SKIP_AUTO_CREATE_TABLES") != "1":
+        try:
+            Base.metadata.create_all(
+                bind=engine,
+                tables=[DanhSachYeuThich.__table__],
+                checkfirst=True,
+            )
+        except SQLAlchemyError:
+            logger.exception("Không thể kiểm tra/khởi tạo bảng danh_sach_yeu_thich khi startup")
+    yield
+
 
 # Khởi tạo ứng dụng FastAPI
 app = FastAPI(
     title="Lịch Sử VN - Backend API",
-    version="2.1",
-    description="Hệ thống API hỗ trợ Timeline Pinch-to-Zoom 3 tầng, Offline-First Sync, Auth & Cá nhân hóa Tiến trình đọc"
+    version="2.4",
+    description="Hệ thống API hỗ trợ Timeline Pinch-to-Zoom 3 tầng, Dòng chảy Nhân - Quả 2 tầng, Offline-First Sync, Home Feed, Bookmarks, JWT Auth & Quiz/Diễn đàn",
+    lifespan=lifespan,
 )
 
-# Cấu hình CORS cho phép Mobile App truy cập
+# Cấu hình CORS (mặc định "*" cho Mobile App dev; đặt CORS_ALLOW_ORIGINS=https://... cho production)
+_raw_origins = os.getenv("CORS_ALLOW_ORIGINS", "*").strip()
+_allow_origins = [o.strip() for o in _raw_origins.split(",") if o.strip()] or ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allow_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# 1. Bật nén GZip cho toàn bộ API (Đặc biệt hiệu quả cho gói Offline-Pack)
+# Bật nén GZip cho toàn bộ API (đặc biệt hiệu quả cho gói Offline-Pack)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-# 2. Bộ nhớ đệm (In-Memory Cache) có Lock chống stampede và giảm tải cho Supabase
-_OVERVIEW_CACHE = {"data": None, "expires_at": 0.0}
-_OVERVIEW_LOCK = threading.Lock()
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
+
+
+# Bộ nhớ đệm gói Offline-Pack (có Lock chống stampede và không cache payload bị lỗi DB 2)
 _OFFLINE_PACK_CACHE = {"data": None, "expires_at": 0.0}
-_OFFLINE_PARTIAL_CACHE = {}  # since_year -> {"data": payload, "expires_at": float}, tối đa 16 mục
+_OFFLINE_PARTIAL_CACHE: dict[int, dict] = {}
 _OFFLINE_PARTIAL_MAX_ENTRIES = 16
 _OFFLINE_PACK_LOCK = threading.Lock()
 
-# 3. Bộ giới hạn tần suất nhẹ theo IP (tránh brute-force Auth & spam bypass cache)
-_RATE_LIMIT_BUCKETS = defaultdict(deque)
-_RATE_LIMIT_LOCK = threading.Lock()
 
-def _get_client_ip(request: Optional[Request]) -> str:
-    if request is None:
-        return "local"
-    xff = request.headers.get("x-forwarded-for") if hasattr(request, "headers") else None
-    if xff:
-        return xff.split(",")[0].strip() or "unknown"
-    client = getattr(request, "client", None)
-    return client.host if client and getattr(client, "host", None) else "unknown"
+def clear_offline_pack_cache() -> None:
+    with _OFFLINE_PACK_LOCK:
+        _OFFLINE_PACK_CACHE["data"] = None
+        _OFFLINE_PACK_CACHE["expires_at"] = 0.0
+        _OFFLINE_PARTIAL_CACHE.clear()
 
-def _check_rate_limit(request: Optional[Request], scope: str, max_calls: int, window_sec: int):
-    now = time.monotonic()
-    key = f"{scope}:{_get_client_ip(request)}"
-    with _RATE_LIMIT_LOCK:
-        # Dọn khóa cũ nếu quá nhiều IP tích tụ trong RAM
-        if len(_RATE_LIMIT_BUCKETS) > 1000:
-            stale = [k for k, dq in _RATE_LIMIT_BUCKETS.items() if not dq or now - dq[-1] > window_sec]
-            for k in stale:
-                del _RATE_LIMIT_BUCKETS[k]
-        dq = _RATE_LIMIT_BUCKETS[key]
-        while dq and now - dq[0] > window_sec:
-            dq.popleft()
-        if len(dq) >= max_calls:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Quá nhiều yêu cầu, vui lòng thử lại sau ít phút"
-            )
-        dq.append(now)
 
-# Session quản lý DB chính của Đức Anh
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+_SECTION_HEADING_RE = re.compile(r"(?m)^\s*={2,6}\s*(.+?)\s*={2,6}\s*$")
+_INLINE_IMAGE_RE = re.compile(r"\[\[IMAGE:([^\]|]+?)(?:\|([^\]]*))?\]\]")
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
 
-def get_thumbnail_subquery(db: Session):
-    return (
-        db.query(
-            Media.id_sukien,
-            func.min(Media.url_link).label("thumbnail_url")
-        )
-        .filter(Media.is_thumbnail == True, Media.loai_media != "NO_VIDEO")
-        .group_by(Media.id_sukien)
-        .subquery()
-    )
 
 # Hàm tự động tìm kiếm các sự kiện có liên quan xuất hiện trong nội dung của bài viết
 def inject_inline_event_links(content: str, related_events_list: list) -> str:
@@ -130,7 +135,7 @@ def inject_inline_event_links(content: str, related_events_list: list) -> str:
         ev_title = rel["ten_sukien"].strip()
         ev_year = rel["nam_dien_ra"]
 
-        # 1. Ưu tiên khớp chính xác tên sự kiện trước 
+        # 1. Ưu tiên khớp chính xác tên sự kiện trước
         if len(ev_title) > 3:
             clean_title = re.sub(r"\s*\(\d+\)", "", ev_title).strip()
             patterns_to_link.append((re.escape(ev_title), ev_id))
@@ -140,162 +145,183 @@ def inject_inline_event_links(content: str, related_events_list: list) -> str:
         # 2. Khớp cụm từ "năm XXXX" (hỗ trợ cả năm âm TCN / TrCN)
         if ev_year:
             if ev_year < 0:
-                patterns_to_link.append((rf"năm\s+{abs(ev_year)}\s*(?:TCN|TrCN)\b", ev_id))
+                patterns_to_link.append((rf"năm\s+{abs(ev_year)}\s*(?:TCN|TrCN)", ev_id))
             else:
-                patterns_to_link.append((rf"năm\s+{ev_year}\b", ev_id))
+                patterns_to_link.append((rf"năm\s+{ev_year}", ev_id))
 
     # Sắp xếp ưu tiên chuỗi dài trước để tránh cắt nhầm chuỗi con
     patterns_to_link.sort(key=lambda x: len(x[0]), reverse=True)
 
-    # Tạm ẩn các thẻ ảnh [[IMAGE:...]] để regex không chèn thẻ <a> làm hỏng URL/caption ảnh
-    image_tokens = []
-    def _mask_image(match):
-        idx = len(image_tokens)
-        image_tokens.append(match.group(0))
-        return f"\x00IMG_{idx}\x00"
+    # Tạm ẩn thẻ ảnh [[IMAGE:...]] và dòng tiêu đề == ... == để không làm hỏng URL/caption/Accordion title
+    masked_tokens: list[str] = []
+
+    def _mask_token(match):
+        idx = len(masked_tokens)
+        masked_tokens.append(match.group(0))
+        return f"\x00MASK_{idx}\x00"
+
+    modified_content = re.sub(r"\[\[IMAGE:[^\]]*\]\]", _mask_token, content)
+    modified_content = _SECTION_HEADING_RE.sub(_mask_token, modified_content)
 
     linked_ids_done = set()
-    modified_content = re.sub(r"\[\[IMAGE:[^\]]*\]\]", _mask_image, content)
-
     for pattern_str, target_id in patterns_to_link:
         # Mỗi sự kiện liên quan chỉ cần highlight lần xuất hiện đầu tiên để bài đọc không bị rối mắt
         if target_id in linked_ids_done:
             continue
 
-        regex = re.compile(rf"(?<!>)\b({pattern_str})\b(?![^<]*</a>)", flags=re.IGNORECASE)
+        # Dùng (?<!\w)...(?!\w) thay cho \b để khớp cả tên kết thúc bằng dấu ")" như "Trận Bạch Đằng (938)"
+        regex = re.compile(
+            rf"(?<!>)(?<!\w)({pattern_str})(?!\w)(?![^<]*</a>)",
+            flags=re.IGNORECASE,
+        )
         if regex.search(modified_content):
             modified_content = regex.sub(
                 rf'<a href="event://{target_id}">\1</a>',
                 modified_content,
-                count=1
+                count=1,
             )
             linked_ids_done.add(target_id)
 
-    for idx, img_tag in enumerate(image_tokens):
-        modified_content = modified_content.replace(f"\x00IMG_{idx}\x00", img_tag)
+    for idx, original in enumerate(masked_tokens):
+        modified_content = modified_content.replace(f"\x00MASK_{idx}\x00", original)
 
     return modified_content
 
-# 1. PYDANTIC SCHEMAS
-class GiaiDoanResponse(BaseModel):
-    id: int
-    ten_giai_doan: str
-    nam_bat_dau: int
-    nam_ket_thuc: int
-    mo_ta: Optional[str] = Field(None, validation_alias="mo_ta_ngan")
 
-    class Config:
-        from_attributes = True
-
-class SuKienResponse(BaseModel):
-    id: int
-    id_giai_doan: Optional[int] = None
-    ten_sukien: str
-    nam_dien_ra: int
-    thang_dien_ra: Optional[int] = None
-    ngay_dien_ra: Optional[int] = None
-    noi_dung_tom_tat: Optional[str] = None
-
-    class Config:
-        from_attributes = True
-
-class RegisterRequest(BaseModel):
-    username: str = Field(..., min_length=3, max_length=50)
-    email: EmailStr
-    password: str = Field(..., min_length=6, max_length=128)
-    ho_ten: Optional[str] = Field(None, max_length=100)
-
-    @field_validator("username")
-    @classmethod
-    def validate_username(cls, v: str) -> str:
-        cleaned = v.strip()
-        if len(cleaned) < 3:
-            raise ValueError("Tên đăng nhập phải có ít nhất 3 ký tự")
-        return cleaned
-
-    @field_validator("email")
-    @classmethod
-    def normalize_email(cls, v: EmailStr) -> str:
-        return str(v).strip().lower()
-
-    @field_validator("ho_ten")
-    @classmethod
-    def clean_ho_ten(cls, v: Optional[str]) -> Optional[str]:
-        if v is None:
-            return None
-        cleaned = v.strip()
-        return cleaned or None
-
-class LoginRequest(BaseModel):
-    username: str = Field(..., min_length=1, max_length=50)
-    password: str = Field(..., min_length=1, max_length=128)
-
-    @field_validator("username")
-    @classmethod
-    def strip_username(cls, v: str) -> str:
-        return v.strip()
-
-class ProgressUpdateRequest(BaseModel):
-    id_user: uuid.UUID
-    id_sukien: int = Field(..., ge=PG_INT_MIN, le=PG_INT_MAX)
-    toa_do_scroll: int = Field(..., ge=0, le=PG_INT_MAX)
-    phan_tram_hoan_thanh: float = Field(..., ge=0.0, le=100.0)
-    da_hoan_thanh: bool
+def _count_plain_words(text: Optional[str]) -> int:
+    if not text:
+        return 0
+    plain = _INLINE_IMAGE_RE.sub(" ", text)
+    plain = _HTML_TAG_RE.sub(" ", plain)
+    return len(re.findall(r"\S+", plain))
 
 
+def estimate_reading_time_minutes(text: Optional[str]) -> int:
+    words = _count_plain_words(text)
+    if words == 0:
+        return 1
+    return max(1, round(words / 200))
+
+
+def parse_article_sections(content: Optional[str]) -> list:
+    """Tách bài viết theo tiêu đề == ... == thành các mục đóng/mở gọn gàng, trích sẵn danh sách ảnh."""
+    if not content or not content.strip():
+        return []
+
+    parts = _SECTION_HEADING_RE.split(content)
+    raw_sections = []
+    intro = parts[0].strip()
+    if intro:
+        raw_sections.append(("Tổng quan", intro))
+
+    for i in range(1, len(parts), 2):
+        title = parts[i].strip()
+        body = parts[i + 1].strip() if i + 1 < len(parts) else ""
+        if body:
+            raw_sections.append((title or "Chi tiết", body))
+
+    sections = []
+    for title, raw_body in raw_sections:
+        images = [
+            {
+                "url": m.group(1).strip(),
+                "caption": (m.group(2) or "").strip(),
+            }
+            for m in _INLINE_IMAGE_RE.finditer(raw_body)
+        ]
+        cleaned_body = _INLINE_IMAGE_RE.sub("", raw_body)
+        cleaned_body = re.sub(r"\n{3,}", "\n\n", cleaned_body).strip()
+        if not cleaned_body and not images:
+            continue
+        sections.append(
+            {
+                "index": len(sections),
+                "title": title,
+                "content": cleaned_body,
+                "images": images,
+                "word_count": _count_plain_words(cleaned_body),
+            }
+        )
+
+    return sections
+
+
+# 1. HEALTH CHECKS
 @app.get("/", tags=["Health Check"])
 def root_health_check():
     return {
         "status": "online",
         "service": "Lịch Sử Việt Nam Tương Tác - Backend API",
-        "version": "2.2",
-        "docs_url": "/docs"
+        "version": "2.4",
+        "docs_url": "/docs",
     }
+
+
+@app.get("/health/ready", tags=["Health Check"])
+def readiness_check():
+    """Kiểm tra kết nối thực tế tới cả Core DB và Quiz DB."""
+    core_ok = False
+    quiz_ok = False
+
+    core_db = deps.SessionLocal()
+    try:
+        core_db.execute(text("SELECT 1"))
+        core_ok = True
+    except SQLAlchemyError:
+        logger.warning("Readiness check thất bại trên Core DB", exc_info=True)
+    finally:
+        core_db.close()
+
+    q_db = deps.QuizSessionLocal()
+    try:
+        q_db.execute(text("SELECT 1"))
+        quiz_ok = True
+    except SQLAlchemyError:
+        logger.warning("Readiness check thất bại trên Quiz DB", exc_info=True)
+    finally:
+        q_db.close()
+
+    status_code = 200 if core_ok else 503
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "status": "ready" if (core_ok and quiz_ok) else ("degraded" if core_ok else "unavailable"),
+            "databases": {
+                "core": "ok" if core_ok else "error",
+                "quiz": "ok" if quiz_ok else "error",
+            },
+        },
+    )
+
 
 # 2. CỤM API TIMELINE ĐA TẦNG (PINCH-TO-ZOOM & STREAM)
 @app.get("/api/v1/timeline/overview", tags=["Timeline (Pinch-to-Zoom)"])
-def get_timeline_overview(db: Session = Depends(get_db)):
-    now = time.time()
-    # Nếu dữ liệu đã có sẵn trong RAM và chưa hết hạn -> Trả về ngay lập tức (0ms DB load)
-    if _OVERVIEW_CACHE["data"] is not None and now < _OVERVIEW_CACHE["expires_at"]:
-        return _OVERVIEW_CACHE["data"]
+def get_timeline_overview(
+    user_id: Optional[uuid.UUID] = Query(None, description="Tùy chọn: phải khớp Bearer token nếu truyền"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
+    effective_user_id = resolve_optional_user_id(current_user, user_id)
+    base_list = get_cached_overview_base(db)
+    if effective_user_id is None:
+        return base_list
 
-    with _OVERVIEW_LOCK:
-        now = time.time()
-        if _OVERVIEW_CACHE["data"] is not None and now < _OVERVIEW_CACHE["expires_at"]:
-            return _OVERVIEW_CACHE["data"]
-
-        eras = db.query(GiaiDoanLichSu).order_by(GiaiDoanLichSu.nam_bat_dau.asc()).all()
-        era_stats = (
-            db.query(
-                SuKien.id_giai_doan,
-                func.count(SuKien.id).label("so_su_kien"),
-                func.min(SuKien.nam_dien_ra).label("nam_dau_tien"),
-                func.max(SuKien.nam_dien_ra).label("nam_cuoi_cung")
-            )
-            .group_by(SuKien.id_giai_doan)
-            .all()
-        )
-        stats_map = {row.id_giai_doan: row for row in era_stats}
-
-        result = [
-            {
-                "id": era.id,
-                "ten_giai_doan": era.ten_giai_doan,
-                "nam_bat_dau": era.nam_bat_dau,
-                "nam_ket_thuc": era.nam_ket_thuc,
-                "mo_ta": era.mo_ta_ngan,
-                "so_su_kien": stats_map[era.id].so_su_kien if era.id in stats_map else 0,
-                "first_event_year": stats_map[era.id].nam_dau_tien if era.id in stats_map else era.nam_bat_dau,
-                "last_event_year": stats_map[era.id].nam_cuoi_cung if era.id in stats_map else era.nam_ket_thuc
-            }
-            for era in eras
-        ]
-
-        # Lưu vào RAM trong 10 phút
-        _OVERVIEW_CACHE["data"] = result
-        _OVERVIEW_CACHE["expires_at"] = now + 600
-        return result
+    completed_by_era = dict(
+        db.query(SuKien.id_giai_doan, func.count(TienTrinhDoc.id))
+        .join(SuKien, TienTrinhDoc.id_sukien == SuKien.id)
+        .filter(TienTrinhDoc.id_user == effective_user_id, TienTrinhDoc.da_hoan_thanh == True)
+        .group_by(SuKien.id_giai_doan)
+        .all()
+    )
+    enriched = []
+    for item in base_list:
+        total = item["so_su_kien"]
+        done = completed_by_era.get(item["id"], 0)
+        copy_item = dict(item)
+        copy_item["completed_events_count"] = done
+        copy_item["progress_percent"] = round((done / total) * 100, 1) if total > 0 else 0.0
+        enriched.append(copy_item)
+    return enriched
 
 
 @app.get("/api/v1/timeline/stream", tags=["Timeline (Pinch-to-Zoom)"])
@@ -306,32 +332,23 @@ def stream_timeline_events(
     cursor_year: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Năm của sự kiện ở mép màn hình dùng làm con trỏ"),
     cursor_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="ID của sự kiện ở mép màn hình dùng làm con trỏ"),
     direction: str = Query("down", pattern="^(down|up)$", description="'down': cuộn xuống tương lai | 'up': vuốt ngược về quá khứ"),
-    db: Session = Depends(get_db)
+    theme: Optional[str] = Query(None, description="Lọc theo chủ đề lịch sử: all, battle, uprising, dynasty, culture"),
+    user_id: Optional[uuid.UUID] = Query(None, description="Tùy chọn: phải khớp Bearer token nếu truyền"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
 ):
+    effective_user_id = resolve_optional_user_id(current_user, user_id)
+
     if (cursor_year is None) != (cursor_id is None):
         raise HTTPException(
             status_code=400,
-            detail="Cần truyền đồng thời cả cursor_year và cursor_id"
+            detail="Cần truyền đồng thời cả cursor_year và cursor_id",
         )
 
-    thumb_sub = get_thumbnail_subquery(db)
-    base_query = (
-        db.query(
-            SuKien.id,
-            SuKien.id_giai_doan,
-            GiaiDoanLichSu.ten_giai_doan,
-            GiaiDoanLichSu.nam_bat_dau.label("era_start"),
-            GiaiDoanLichSu.nam_ket_thuc.label("era_end"),
-            SuKien.ten_sukien,
-            SuKien.nam_dien_ra,
-            SuKien.thang_dien_ra,
-            SuKien.ngay_dien_ra,
-            SuKien.noi_dung_tom_tat,
-            thumb_sub.c.thumbnail_url
-        )
-        .outerjoin(GiaiDoanLichSu, SuKien.id_giai_doan == GiaiDoanLichSu.id)
-        .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
-    )
+    normalized_theme = normalize_theme(theme)
+    base_query = base_event_card_query(db)
+    if normalized_theme:
+        base_query = apply_theme_filter(base_query, normalized_theme)
 
     # Khóa sắp xếp 4 cột đồng bộ tuyệt đối giữa ORDER BY và cursor WHERE (NULL xếp cuối khi ASC)
     month_sort = func.coalesce(SuKien.thang_dien_ra, 99)
@@ -341,33 +358,49 @@ def stream_timeline_events(
     def _to_sort_tuple(nam: int, thang: Optional[int], ngay: Optional[int], ev_id: int):
         return (nam, thang if thang is not None else 99, ngay if ngay is not None else 99, ev_id)
 
-    # KỊCH BẢN 1: Bắt đầu Zoom từ 1 Giai đoạn 
+    # KỊCH BẢN 1: Bắt đầu Zoom từ 1 Giai đoạn hoặc mốc năm
     if cursor_year is None and cursor_id is None:
         start_year = anchor_year
+        start_tuple = None
         anchor_era_info = None
 
         if anchor_era_id is not None:
             era_obj = db.query(GiaiDoanLichSu).filter(GiaiDoanLichSu.id == anchor_era_id).first()
             if not era_obj:
                 raise HTTPException(status_code=404, detail="Không tìm thấy giai đoạn lịch sử này")
-            
+
             anchor_era_info = {
                 "id": era_obj.id,
                 "ten_giai_doan": era_obj.ten_giai_doan,
                 "nam_bat_dau": era_obj.nam_bat_dau,
-                "nam_ket_thuc": era_obj.nam_ket_thuc
+                "nam_ket_thuc": era_obj.nam_ket_thuc,
+                "loai_hinh": era_obj.loai_hinh,
             }
             if start_year is None:
-                # Tìm sự kiện đầu tiên của giai đoạn được chọn để ghim lên đỉnh màn hình
-                first_ev_in_era = (
-                    db.query(SuKien.nam_dien_ra, SuKien.id)
+                # Ghim đúng sự kiện đầu tiên của giai đoạn được chọn (kể cả khi năm đầu trùng thời kỳ trước)
+                first_ev_q = (
+                    db.query(SuKien.nam_dien_ra, SuKien.thang_dien_ra, SuKien.ngay_dien_ra, SuKien.id)
                     .filter(SuKien.id_giai_doan == anchor_era_id)
-                    .order_by(SuKien.nam_dien_ra.asc(), month_sort.asc(), day_sort.asc(), SuKien.id.asc())
+                )
+                if normalized_theme:
+                    first_ev_q = apply_theme_filter(first_ev_q, normalized_theme)
+                first_ev_in_era = (
+                    first_ev_q.order_by(SuKien.nam_dien_ra.asc(), month_sort.asc(), day_sort.asc(), SuKien.id.asc())
                     .first()
                 )
-                start_year = first_ev_in_era.nam_dien_ra if first_ev_in_era else era_obj.nam_bat_dau
+                if first_ev_in_era:
+                    start_tuple = _to_sort_tuple(
+                        first_ev_in_era.nam_dien_ra,
+                        first_ev_in_era.thang_dien_ra,
+                        first_ev_in_era.ngay_dien_ra,
+                        first_ev_in_era.id,
+                    )
+                else:
+                    start_year = era_obj.nam_bat_dau
 
-        if start_year is not None:
+        if start_tuple is not None:
+            query = base_query.filter(event_sort_key >= start_tuple)
+        elif start_year is not None:
             query = base_query.filter(SuKien.nam_dien_ra >= start_year)
         else:
             query = base_query
@@ -377,7 +410,6 @@ def stream_timeline_events(
             .limit(limit)
             .all()
         )
-
     else:
         anchor_era_info = None
         cursor_row = (
@@ -396,7 +428,6 @@ def stream_timeline_events(
             fallback = 99 if direction == "down" else 0
             cursor_tuple = (cursor_year, fallback, fallback, cursor_id)
 
-        # KỊCH BẢN 2: Người dùng vuốt XUỐNG DƯỚI (tải tiếp tương lai)
         if direction == "down":
             events = (
                 base_query.filter(event_sort_key > cursor_tuple)
@@ -404,7 +435,6 @@ def stream_timeline_events(
                 .limit(limit)
                 .all()
             )
-        # KỊCH BẢN 3: Người dùng vuốt NGƯỢC LÊN TRÊN (xem các năm của giai đoạn trước đó)
         else:
             events = (
                 base_query.filter(event_sort_key < cursor_tuple)
@@ -412,10 +442,8 @@ def stream_timeline_events(
                 .limit(limit)
                 .all()
             )
-            # Đảo ngược lại để giữ đúng chiều thời gian từ trên xuống dưới
             events = list(reversed(events))
 
-    # Kiểm tra xem còn dữ liệu ở phía trên (quá khứ) và phía dưới (tương lai) không
     has_more_up = False
     has_more_down = False
     prev_cursor = None
@@ -430,25 +458,35 @@ def stream_timeline_events(
         first_tuple = _to_sort_tuple(first_ev.nam_dien_ra, first_ev.thang_dien_ra, first_ev.ngay_dien_ra, first_ev.id)
         last_tuple = _to_sort_tuple(last_ev.nam_dien_ra, last_ev.thang_dien_ra, last_ev.ngay_dien_ra, last_ev.id)
 
-        has_more_up = db.query(SuKien.id).filter(event_sort_key < first_tuple).first() is not None
-        has_more_down = db.query(SuKien.id).filter(event_sort_key > last_tuple).first() is not None
+        up_q = db.query(SuKien.id).filter(event_sort_key < first_tuple)
+        down_q = db.query(SuKien.id).filter(event_sort_key > last_tuple)
+        if normalized_theme:
+            up_q = apply_theme_filter(up_q, normalized_theme)
+            down_q = apply_theme_filter(down_q, normalized_theme)
 
-    # Gom nhóm danh sách phẳng thành cả dạng Flat Items lẫn Year Groups để UI dễ dàng vẽ trục Năm
+        has_more_up = up_q.first() is not None
+        has_more_down = down_q.first() is not None
+
+    completed_ids = set()
+    if effective_user_id is not None and events:
+        returned_ids = [e.id for e in events]
+        completed_rows = (
+            db.query(TienTrinhDoc.id_sukien)
+            .filter(
+                TienTrinhDoc.id_user == effective_user_id,
+                TienTrinhDoc.id_sukien.in_(returned_ids),
+                TienTrinhDoc.da_hoan_thanh == True,
+            )
+            .all()
+        )
+        completed_ids = {r.id_sukien for r in completed_rows}
+
     year_groups_dict = defaultdict(list)
     flat_items = []
 
     for e in events:
-        item_data = {
-            "id": e.id,
-            "id_giai_doan": e.id_giai_doan,
-            "ten_giai_doan": e.ten_giai_doan,
-            "ten_sukien": e.ten_sukien,
-            "nam_dien_ra": e.nam_dien_ra,
-            "thang_dien_ra": e.thang_dien_ra,
-            "ngay_dien_ra": e.ngay_dien_ra,
-            "noi_dung_tom_tat": e.noi_dung_tom_tat,
-            "thumbnail_url": e.thumbnail_url
-        }
+        item_data = serialize_event_card(e)
+        item_data["is_completed"] = e.id in completed_ids
         flat_items.append(item_data)
         year_groups_dict[e.nam_dien_ra].append(item_data)
 
@@ -457,9 +495,10 @@ def stream_timeline_events(
             "nam": y,
             "id_giai_doan": ev_list[0]["id_giai_doan"],
             "ten_giai_doan": ev_list[0]["ten_giai_doan"],
+            "loai_hinh": ev_list[0]["loai_hinh"],
             "has_month_detail": any(ev["thang_dien_ra"] is not None for ev in ev_list),
             "so_su_kien": len(ev_list),
-            "events": ev_list
+            "events": ev_list,
         }
         for y, ev_list in year_groups_dict.items()
     ]
@@ -467,41 +506,29 @@ def stream_timeline_events(
     return {
         "anchor_era": anchor_era_info,
         "direction": direction,
+        "theme": normalized_theme or "all",
         "count": len(flat_items),
         "has_more_up": has_more_up,
         "has_more_down": has_more_down,
         "prev_cursor": prev_cursor,
         "next_cursor": next_cursor,
-        "year_blocks": year_blocks,  # Dùng để vẽ các cột mốc Năm nối tiếp dưới Giai đoạn
-        "items": flat_items          # Dùng nếu Paging3 / RecyclerView quản lý theo phẳng
+        "year_blocks": year_blocks,
+        "items": flat_items,
     }
 
 
 @app.get("/api/v1/timeline/year-detail/{year}", tags=["Timeline (Pinch-to-Zoom)"])
 def get_year_month_breakdown(
     year: int = Path(..., ge=PG_INT_MIN, le=PG_INT_MAX),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
-    thumb_sub = get_thumbnail_subquery(db)
     events = (
-        db.query(
-            SuKien.id,
-            SuKien.id_giai_doan,
-            GiaiDoanLichSu.ten_giai_doan,
-            SuKien.ten_sukien,
-            SuKien.nam_dien_ra,
-            SuKien.thang_dien_ra,
-            SuKien.ngay_dien_ra,
-            SuKien.noi_dung_tom_tat,
-            thumb_sub.c.thumbnail_url
-        )
-        .outerjoin(GiaiDoanLichSu, SuKien.id_giai_doan == GiaiDoanLichSu.id)
-        .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
+        base_event_card_query(db)
         .filter(SuKien.nam_dien_ra == year)
         .order_by(
             SuKien.thang_dien_ra.asc().nulls_last(),
             SuKien.ngay_dien_ra.asc().nulls_last(),
-            SuKien.id.asc()
+            SuKien.id.asc(),
         )
         .all()
     )
@@ -511,26 +538,38 @@ def get_year_month_breakdown(
 
     has_month_data = any(e.thang_dien_ra is not None for e in events)
     months_dict = defaultdict(list)
+    eras_seen: dict[int, dict] = {}
 
     for e in events:
+        if e.id_giai_doan is not None and e.id_giai_doan not in eras_seen:
+            eras_seen[e.id_giai_doan] = {
+                "id": e.id_giai_doan,
+                "ten_giai_doan": e.ten_giai_doan,
+                "loai_hinh": e.loai_hinh,
+            }
         m_key = e.thang_dien_ra if e.thang_dien_ra is not None else 0
-        months_dict[m_key].append({
-            "id": e.id,
-            "ten_sukien": e.ten_sukien,
-            "nam_dien_ra": e.nam_dien_ra,
-            "thang_dien_ra": e.thang_dien_ra,
-            "ngay_dien_ra": e.ngay_dien_ra,
-            "noi_dung_tom_tat": e.noi_dung_tom_tat,
-            "thumbnail_url": e.thumbnail_url
-        })
+        months_dict[m_key].append(
+            {
+                "id": e.id,
+                "id_giai_doan": e.id_giai_doan,
+                "ten_giai_doan": e.ten_giai_doan,
+                "ten_sukien": e.ten_sukien,
+                "nam_dien_ra": e.nam_dien_ra,
+                "thang_dien_ra": e.thang_dien_ra,
+                "ngay_dien_ra": e.ngay_dien_ra,
+                "noi_dung_tom_tat": e.noi_dung_tom_tat,
+                "thumbnail_url": e.thumbnail_url,
+            }
+        )
 
-    # Sắp xếp các tháng từ 1 -> 12, các sự kiện chưa rõ tháng (m_key = 0) xếp cuối
     sorted_month_keys = sorted(months_dict.keys(), key=lambda x: (x == 0, x))
 
     return {
         "year": year,
         "id_giai_doan": events[0].id_giai_doan,
         "ten_giai_doan": events[0].ten_giai_doan,
+        "loai_hinh": events[0].loai_hinh,
+        "eras_in_year": list(eras_seen.values()),
         "can_zoom_to_months": has_month_data,
         "zoom_state": "MONTH_BREAKDOWN" if has_month_data else "LOCKED_AT_YEAR",
         "total_events": len(events),
@@ -538,11 +577,12 @@ def get_year_month_breakdown(
             {
                 "thang": m if m != 0 else None,
                 "label": f"Tháng {m}" if m != 0 else f"Diễn ra trong năm {year} (Chưa rõ tháng)",
-                "events": months_dict[m]
+                "events": months_dict[m],
             }
             for m in sorted_month_keys
-        ]
+        ],
     }
+
 
 # 3. CHI TIẾT SỰ KIỆN, MEDIA, NHÂN QUẢ & TÌM KIẾM
 @app.get("/api/v1/events/search", tags=["Events"])
@@ -551,154 +591,283 @@ def search_events(
     era_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc theo ID giai đoạn lịch sử"),
     from_year: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc từ năm (VD: -257 hoặc 938)"),
     to_year: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc đến năm (VD: 1975)"),
+    theme: Optional[str] = Query(None, description="Lọc chủ đề: all, battle, uprising, dynasty, culture"),
     limit: int = Query(20, ge=1, le=100),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
-    thumb_sub = get_thumbnail_subquery(db)
-    query = (
-        db.query(
-            SuKien.id,
-            SuKien.id_giai_doan,
-            GiaiDoanLichSu.ten_giai_doan,
-            SuKien.ten_sukien,
-            SuKien.nam_dien_ra,
-            SuKien.thang_dien_ra,
-            SuKien.ngay_dien_ra,
-            SuKien.noi_dung_tom_tat,
-            thumb_sub.c.thumbnail_url
-        )
-        .outerjoin(GiaiDoanLichSu, SuKien.id_giai_doan == GiaiDoanLichSu.id)
-        .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
+    normalized_theme = normalize_theme(theme)
+    clean_q = q.strip() if q else ""
+    return search_events_rows(
+        db=db,
+        clean_q=clean_q,
+        era_id=era_id,
+        from_year=from_year,
+        to_year=to_year,
+        normalized_theme=normalized_theme,
+        limit=limit,
     )
 
-    # 1. Lọc theo giai đoạn và khoảng năm (nếu có)
-    if era_id is not None:
-        query = query.filter(SuKien.id_giai_doan == era_id)
-    if from_year is not None:
-        query = query.filter(SuKien.nam_dien_ra >= from_year)
-    if to_year is not None:
-        query = query.filter(SuKien.nam_dien_ra <= to_year)
 
-    # 2. Lọc theo từ khóa hoặc số năm chính xác (kiểm tra chặt định dạng ASCII + biên INT4)
-    if q and q.strip():
-        clean_q = q.strip()
-        year_val = None
-        if re.fullmatch(r"-?[0-9]+", clean_q):
-            candidate = int(clean_q)
-            if PG_INT_MIN <= candidate <= PG_INT_MAX:
-                year_val = candidate
+@app.get("/api/v1/events/random", tags=["Events"])
+def get_random_event(
+    theme: Optional[str] = Query(None, description="Tùy chọn lọc chủ đề: all, battle, uprising, dynasty, culture"),
+    exclude_event_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Bỏ qua sự kiện vừa xem"),
+    db: Session = Depends(get_db),
+):
+    """Chọn ngẫu nhiên 1 sự kiện lịch sử chất lượng (ưu tiên có ảnh bìa & mốc <= 2020) cho nút Du Hành Ngẫu Nhiên."""
+    normalized_theme = normalize_theme(theme)
+    thumb_sub = get_thumbnail_subquery(db)
+    base_q = base_event_card_query(db, thumb_sub=thumb_sub)
+    if normalized_theme:
+        base_q = apply_theme_filter(base_q, normalized_theme)
+    if exclude_event_id is not None:
+        base_q = base_q.filter(SuKien.id != exclude_event_id)
 
-        if year_val is not None:
-            query = query.filter(SuKien.nam_dien_ra == year_val)
-        else:
-            escaped_q = clean_q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            keyword = f"%{escaped_q}%"
-            query = query.filter(
-                or_(
-                    SuKien.ten_sukien.ilike(keyword, escape="\\"),
-                    SuKien.noi_dung_tom_tat.ilike(keyword, escape="\\")
-                )
-            )
+    row = (
+        base_q.filter(thumb_sub.c.thumbnail_url.isnot(None), SuKien.nam_dien_ra <= 2020)
+        .order_by(func.random())
+        .first()
+    )
+    if not row:
+        row = base_q.order_by(func.random()).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện lịch sử phù hợp")
 
-    results = query.order_by(SuKien.nam_dien_ra.asc(), SuKien.id.asc()).limit(limit).all()
-
-    return [
-        {
-            "id": r.id,
-            "id_giai_doan": r.id_giai_doan,
-            "ten_giai_doan": r.ten_giai_doan,
-            "ten_sukien": r.ten_sukien,
-            "nam_dien_ra": r.nam_dien_ra,
-            "thang_dien_ra": r.thang_dien_ra,
-            "ngay_dien_ra": r.ngay_dien_ra,
-            "noi_dung_tom_tat": r.noi_dung_tom_tat,
-            "thumbnail_url": r.thumbnail_url
-        }
-        for r in results
-    ]
+    return serialize_event_card(row)
 
 
 @app.get("/api/v1/events/{event_id}", tags=["Events"])
 def get_event_detail(
     event_id: int = Path(..., ge=PG_INT_MIN, le=PG_INT_MAX),
-    db: Session = Depends(get_db)
+    user_id: Optional[uuid.UUID] = Query(None, description="Tùy chọn: phải khớp Bearer token nếu truyền"),
+    include_raw_content: bool = Query(True, description="Đặt false để bỏ 2 trường văn bản lặp khi client đã dùng sections"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+    quiz_db: Session = Depends(get_quiz_db),
 ):
+    effective_user_id = resolve_optional_user_id(current_user, user_id)
+
     event = db.query(SuKien).filter(SuKien.id == event_id).first()
     if not event:
         raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
 
-    era = db.query(GiaiDoanLichSu).filter(GiaiDoanLichSu.id == event.id_giai_doan).first()
-    medias = db.query(Media).filter(
-        Media.id_sukien == event_id,
-        Media.loai_media != "NO_VIDEO"
-    ).all()
+    # Lấy thông tin thời kỳ + era_flow trực tiếp từ cache dùng chung (giảm 2 truy vấn)
+    era_flow = get_era_flow_for_era_id(db, event.id_giai_doan)
+    era = era_flow["current_era"]
 
-    # Chiều xuôi: Sự kiện hiện tại là gốc -> dẫn tới sự kiện khác
+    medias = (
+        db.query(Media)
+        .filter(Media.id_sukien == event_id, Media.loai_media != "NO_VIDEO")
+        .all()
+    )
+
+    thumb_sub = get_thumbnail_subquery(db)
+
     forward_links = (
         db.query(
             LienKetSuKien.loai_lien_ket,
             SuKien.id,
             SuKien.ten_sukien,
-            SuKien.nam_dien_ra
+            SuKien.nam_dien_ra,
+            thumb_sub.c.thumbnail_url,
         )
         .join(SuKien, LienKetSuKien.id_sukien_lien_quan == SuKien.id)
+        .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
         .filter(LienKetSuKien.id_sukien_goc == event_id)
         .all()
     )
 
-    # Chiều ngược: Sự kiện khác dẫn tới sự kiện hiện tại (đảo nhãn hợp lý)
     backward_links = (
         db.query(
             LienKetSuKien.loai_lien_ket,
             SuKien.id,
             SuKien.ten_sukien,
-            SuKien.nam_dien_ra
+            SuKien.nam_dien_ra,
+            thumb_sub.c.thumbnail_url,
         )
         .join(SuKien, LienKetSuKien.id_sukien_goc == SuKien.id)
+        .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
         .filter(LienKetSuKien.id_sukien_lien_quan == event_id)
         .all()
     )
 
+    # Phân loại tất định theo mốc năm
     related_grouped = defaultdict(list)
     flat_related = []
-    seen_rel_ids = set()
+    seen_rel_ids = {event_id}
 
-    for rel in forward_links:
-        if rel.id not in seen_rel_ids:
-            seen_rel_ids.add(rel.id)
-            rel_item = {"id": rel.id, "ten_sukien": rel.ten_sukien, "nam_dien_ra": rel.nam_dien_ra}
-            related_grouped[rel.loai_lien_ket].append(rel_item)
-            flat_related.append(rel_item)
+    for rel in (*forward_links, *backward_links):
+        if rel.id in seen_rel_ids:
+            continue
+        seen_rel_ids.add(rel.id)
+        if rel.nam_dien_ra < event.nam_dien_ra:
+            bucket = "TIEN_DE"
+        elif rel.nam_dien_ra > event.nam_dien_ra:
+            bucket = "KET_QUA"
+        else:
+            bucket = "DONG_THOI"
 
-    reverse_label_map = {
-        "KET_QUA": "TIEN_DE",
-        "TIEN_DE": "KET_QUA",
-        "NGUYEN_NHAN": "HE_QUA"
-    }
-    for rel in backward_links:
-        if rel.id not in seen_rel_ids:
-            seen_rel_ids.add(rel.id)
-            mapped_type = reverse_label_map.get(rel.loai_lien_ket, rel.loai_lien_ket)
-            rel_item = {"id": rel.id, "ten_sukien": rel.ten_sukien, "nam_dien_ra": rel.nam_dien_ra}
-            related_grouped[mapped_type].append(rel_item)
-            flat_related.append(rel_item)
+        rel_item = {
+            "id": rel.id,
+            "ten_sukien": rel.ten_sukien,
+            "nam_dien_ra": rel.nam_dien_ra,
+            "thumbnail_url": rel.thumbnail_url,
+        }
+        related_grouped[bucket].append(rel_item)
+        flat_related.append(rel_item)
 
-    # Tạo phiên bản nội dung đã được nhúng sẵn thẻ highlight liên kết
+    related_grouped["TIEN_DE"].sort(key=lambda x: (x["nam_dien_ra"], x["id"]), reverse=True)
+    related_grouped["KET_QUA"].sort(key=lambda x: (x["nam_dien_ra"], x["id"]))
+    related_grouped["DONG_THOI"].sort(key=lambda x: x["id"])
+
+    month_sort = func.coalesce(SuKien.thang_dien_ra, 99)
+    day_sort = func.coalesce(SuKien.ngay_dien_ra, 99)
+    event_sort_key = tuple_(SuKien.nam_dien_ra, month_sort, day_sort, SuKien.id)
+    current_tuple = (
+        event.nam_dien_ra,
+        event.thang_dien_ra if event.thang_dien_ra is not None else 99,
+        event.ngay_dien_ra if event.ngay_dien_ra is not None else 99,
+        event.id,
+    )
+
+    if related_grouped["TIEN_DE"]:
+        causal_tien_de = [
+            {**item, "source": "DIRECT_LINK"}
+            for item in reversed(related_grouped["TIEN_DE"][:3])
+        ]
+    else:
+        prev_rows = (
+            db.query(SuKien.id, SuKien.ten_sukien, SuKien.nam_dien_ra, thumb_sub.c.thumbnail_url)
+            .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
+            .filter(event_sort_key < current_tuple)
+            .order_by(SuKien.nam_dien_ra.desc(), month_sort.desc(), day_sort.desc(), SuKien.id.desc())
+            .limit(2)
+            .all()
+        )
+        causal_tien_de = [
+            {
+                "id": r.id,
+                "ten_sukien": r.ten_sukien,
+                "nam_dien_ra": r.nam_dien_ra,
+                "thumbnail_url": r.thumbnail_url,
+                "source": "TIMELINE_CONTEXT",
+            }
+            for r in reversed(prev_rows)
+        ]
+
+    if related_grouped["KET_QUA"]:
+        causal_he_qua = [
+            {**item, "source": "DIRECT_LINK"}
+            for item in related_grouped["KET_QUA"][:3]
+        ]
+    else:
+        next_rows = (
+            db.query(SuKien.id, SuKien.ten_sukien, SuKien.nam_dien_ra, thumb_sub.c.thumbnail_url)
+            .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
+            .filter(event_sort_key > current_tuple)
+            .order_by(SuKien.nam_dien_ra.asc(), month_sort.asc(), day_sort.asc(), SuKien.id.asc())
+            .limit(2)
+            .all()
+        )
+        causal_he_qua = [
+            {
+                "id": r.id,
+                "ten_sukien": r.ten_sukien,
+                "nam_dien_ra": r.nam_dien_ra,
+                "thumbnail_url": r.thumbnail_url,
+                "source": "TIMELINE_CONTEXT",
+            }
+            for r in next_rows
+        ]
+
+    if related_grouped["DONG_THOI"]:
+        causal_dong_thoi = [
+            {**item, "source": "DIRECT_LINK"}
+            for item in related_grouped["DONG_THOI"][:3]
+        ]
+    else:
+        same_year_rows = (
+            db.query(SuKien.id, SuKien.ten_sukien, SuKien.nam_dien_ra, thumb_sub.c.thumbnail_url)
+            .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
+            .filter(SuKien.nam_dien_ra == event.nam_dien_ra, SuKien.id != event_id)
+            .order_by(SuKien.id.asc())
+            .limit(2)
+            .all()
+        )
+        causal_dong_thoi = [
+            {
+                "id": r.id,
+                "ten_sukien": r.ten_sukien,
+                "nam_dien_ra": r.nam_dien_ra,
+                "thumbnail_url": r.thumbnail_url,
+                "source": "TIMELINE_CONTEXT",
+            }
+            for r in same_year_rows
+        ]
+
     highlighted_content = inject_inline_event_links(event.noi_dung_chi_tiet, flat_related)
+    sections = parse_article_sections(highlighted_content)
+    reading_time_minutes = estimate_reading_time_minutes(event.noi_dung_chi_tiet)
+
+    teaser_quiz = None
+    try:
+        q_row = (
+            quiz_db.query(CauHoiQuiz)
+            .filter(CauHoiQuiz.id_sukien == event_id)
+            .order_by(CauHoiQuiz.id.asc())
+            .first()
+        )
+        if q_row:
+            teaser_quiz = serialize_question(q_row)
+    except SQLAlchemyError:
+        logger.warning("Lỗi đọc teaser_quiz cho event %s từ DB 2", event_id, exc_info=True)
+        quiz_db.rollback()
+
+    is_bookmarked = False
+    if effective_user_id is not None:
+        try:
+            is_bookmarked = (
+                db.query(DanhSachYeuThich.id_sukien)
+                .filter(
+                    DanhSachYeuThich.id_user == effective_user_id,
+                    DanhSachYeuThich.id_sukien == event_id,
+                )
+                .first()
+                is not None
+            )
+        except SQLAlchemyError:
+            logger.warning("Lỗi kiểm tra bookmark cho user %s event %s", effective_user_id, event_id, exc_info=True)
+            db.rollback()
+            is_bookmarked = False
+
+    legacy_related = {k: v for k, v in related_grouped.items() if v}
 
     return {
         "id": event.id,
         "ten_sukien": event.ten_sukien,
         "giai_doan": {
-            "id": era.id if era else None,
-            "ten_giai_doan": era.ten_giai_doan if era else None
+            "id": era["id"] if era else None,
+            "ten_giai_doan": era["ten_giai_doan"] if era else None,
+            "loai_hinh": era["loai_hinh"] if era else None,
+            "nam_bat_dau": era["nam_bat_dau"] if era else None,
+            "nam_ket_thuc": era["nam_ket_thuc"] if era else None,
         },
         "nam_dien_ra": event.nam_dien_ra,
         "thang_dien_ra": event.thang_dien_ra,
         "ngay_dien_ra": event.ngay_dien_ra,
+        "reading_time_minutes": reading_time_minutes,
+        "is_bookmarked": is_bookmarked,
         "noi_dung_tom_tat": event.noi_dung_tom_tat,
-        "noi_dung_chi_tiet": event.noi_dung_chi_tiet,               
-        "noi_dung_chi_tiet_linked": highlighted_content,            
+        "noi_dung_chi_tiet": event.noi_dung_chi_tiet if include_raw_content else None,
+        "noi_dung_chi_tiet_linked": highlighted_content if include_raw_content else None,
+        "sections": sections,
+        "teaser_quiz": teaser_quiz,
+        "causal_flow": {
+            "era_flow": era_flow,
+            "tien_de": causal_tien_de,
+            "he_qua": causal_he_qua,
+            "dong_thoi": causal_dong_thoi,
+        },
         "media": [
             {
                 "id": m.id,
@@ -706,379 +875,185 @@ def get_event_detail(
                 "url_link": m.url_link,
                 "tieu_de": m.tieu_de,
                 "is_thumbnail": m.is_thumbnail,
-                "nguon_goc": m.nguon_goc
+                "nguon_goc": m.nguon_goc,
             }
             for m in medias
         ],
-        "lien_ket_su_kien": related_grouped
+        "lien_ket_su_kien": legacy_related,
     }
 
-# 4. ĐỒNG BỘ OFFLINE-FIRST CHO ROOM DATABASE (PHỤC VỤ TÙNG)
+
+# 4. ĐỒNG BỘ OFFLINE-FIRST CHO ROOM DATABASE (MỞ DB SESSION BÊN TRONG LOCK + CHỐNG CACHE POISONING)
 @app.get("/api/v1/sync/offline-pack", tags=["Offline Sync (Room DB)"])
 def get_offline_sync_pack(
     request: Request,
     since_year: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Tùy chọn lọc từ một năm cụ thể nếu muốn tải từng phần"),
-    db: Session = Depends(get_db),
-    quiz_db: Session = Depends(get_quiz_db)
 ):
-    now = time.time()
-    # Nếu đã có sẵn trong RAM Cache (toàn phần hoặc từng phần) -> trả về ngay lập tức
-    if since_year is None and _OFFLINE_PACK_CACHE["data"] is not None and now < _OFFLINE_PACK_CACHE["expires_at"]:
+    now_mono = time.monotonic()
+    # Kiểm tra cache trước khi mở bất kỳ kết nối DB nào (tránh giữ connection trước lock)
+    if since_year is None and _OFFLINE_PACK_CACHE["data"] is not None and now_mono < _OFFLINE_PACK_CACHE["expires_at"]:
         return _OFFLINE_PACK_CACHE["data"]
     if since_year is not None:
         cached_partial = _OFFLINE_PARTIAL_CACHE.get(since_year)
-        if cached_partial is not None and now < cached_partial["expires_at"]:
+        if cached_partial is not None and now_mono < cached_partial["expires_at"]:
             return cached_partial["data"]
-        _check_rate_limit(request, "offline_pack_partial", max_calls=15, window_sec=60)
+        check_rate_limit(request, "offline_pack_partial", max_calls=15, window_sec=60)
 
     with _OFFLINE_PACK_LOCK:
-        now = time.time()
-        if since_year is None and _OFFLINE_PACK_CACHE["data"] is not None and now < _OFFLINE_PACK_CACHE["expires_at"]:
+        now_mono = time.monotonic()
+        if since_year is None and _OFFLINE_PACK_CACHE["data"] is not None and now_mono < _OFFLINE_PACK_CACHE["expires_at"]:
             return _OFFLINE_PACK_CACHE["data"]
         if since_year is not None:
             cached_partial = _OFFLINE_PARTIAL_CACHE.get(since_year)
-            if cached_partial is not None and now < cached_partial["expires_at"]:
+            if cached_partial is not None and now_mono < cached_partial["expires_at"]:
                 return cached_partial["data"]
 
-        eras = db.query(GiaiDoanLichSu).order_by(GiaiDoanLichSu.nam_bat_dau.asc()).all()
-
-        thumb_sub = get_thumbnail_subquery(db)
-        ev_query = (
-            db.query(
-                SuKien.id,
-                SuKien.id_giai_doan,
-                SuKien.ten_sukien,
-                SuKien.nam_dien_ra,
-                SuKien.thang_dien_ra,
-                SuKien.ngay_dien_ra,
-                SuKien.noi_dung_tom_tat,
-                SuKien.noi_dung_chi_tiet,
-                thumb_sub.c.thumbnail_url
-            )
-            .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
-        )
-
-        if since_year is not None:
-            ev_query = ev_query.filter(SuKien.nam_dien_ra >= since_year)
-
-        events = (
-            ev_query.order_by(
-                SuKien.nam_dien_ra.asc(),
-                SuKien.thang_dien_ra.asc().nulls_last(),
-                SuKien.ngay_dien_ra.asc().nulls_last(),
-                SuKien.id.asc()
-            )
-            .all()
-        )
-
-        links_query = db.query(
-            LienKetSuKien.id_sukien_goc,
-            LienKetSuKien.id_sukien_lien_quan,
-            LienKetSuKien.loai_lien_ket
-        )
-        if since_year is not None:
-            event_ids = [ev.id for ev in events]
-            links = (
-                links_query.filter(
-                    LienKetSuKien.id_sukien_goc.in_(event_ids),
-                    LienKetSuKien.id_sukien_lien_quan.in_(event_ids)
-                ).all()
-                if event_ids else []
-            )
-            try:
-                cau_hoi_quiz_list = (
-                    quiz_db.query(CauHoiQuiz)
-                    .filter(CauHoiQuiz.id_sukien.in_(event_ids))
-                    .order_by(CauHoiQuiz.id.asc())
-                    .all()
-                    if event_ids else []
-                )
-            except SQLAlchemyError:
-                quiz_db.rollback()
-                cau_hoi_quiz_list = []
-        else:
-            links = links_query.all()
-            try:
-                cau_hoi_quiz_list = quiz_db.query(CauHoiQuiz).order_by(CauHoiQuiz.id.asc()).all()
-            except SQLAlchemyError:
-                quiz_db.rollback()
-                cau_hoi_quiz_list = []
-
+        db = deps.SessionLocal()
+        quiz_db = deps.QuizSessionLocal()
+        quiz_db_ok = True
         try:
-            cau_hoi_list = quiz_db.query(CauHoiOnTap).order_by(CauHoiOnTap.id.asc()).all()
-        except SQLAlchemyError:
-            quiz_db.rollback()
-            cau_hoi_list = []
+            eras = db.query(GiaiDoanLichSu).order_by(GiaiDoanLichSu.nam_bat_dau.asc(), GiaiDoanLichSu.id.asc()).all()
 
-        payload = {
-            "synced_at": int(now),
-            "total_eras": len(eras),
-            "total_events": len(events),
-            "total_cau_hoi_quiz": len(cau_hoi_quiz_list),
-            "total_cau_hoi": len(cau_hoi_list),
-            "eras": [
-                {
-                    "id": era.id,
-                    "ten_giai_doan": era.ten_giai_doan,
-                    "nam_bat_dau": era.nam_bat_dau,
-                    "nam_ket_thuc": era.nam_ket_thuc,
-                    "mo_ta": era.mo_ta_ngan
-                }
-                for era in eras
-            ],
-            "events": [
-                {
-                    "id": ev.id,
-                    "id_giai_doan": ev.id_giai_doan,
-                    "ten_sukien": ev.ten_sukien,
-                    "nam_dien_ra": ev.nam_dien_ra,
-                    "thang_dien_ra": ev.thang_dien_ra,
-                    "ngay_dien_ra": ev.ngay_dien_ra,
-                    "noi_dung_tom_tat": ev.noi_dung_tom_tat,
-                    "noi_dung_chi_tiet": ev.noi_dung_chi_tiet,
-                    "thumbnail_url": ev.thumbnail_url
-                }
-                for ev in events
-            ],
-            "links": [
-                {
-                    "id_sukien_goc": lk.id_sukien_goc,
-                    "id_sukien_lien_quan": lk.id_sukien_lien_quan,
-                    "loai_lien_ket": lk.loai_lien_ket
-                }
-                for lk in links
-            ],
-            "cau_hoi_quiz": [serialize_question(q) for q in cau_hoi_quiz_list],
-            "cau_hoi_on_tap": [serialize_question(q) for q in cau_hoi_list]
-        }
+            thumb_sub = get_thumbnail_subquery(db)
+            ev_query = (
+                db.query(
+                    SuKien.id,
+                    SuKien.id_giai_doan,
+                    SuKien.ten_sukien,
+                    SuKien.nam_dien_ra,
+                    SuKien.thang_dien_ra,
+                    SuKien.ngay_dien_ra,
+                    SuKien.noi_dung_tom_tat,
+                    SuKien.noi_dung_chi_tiet,
+                    thumb_sub.c.thumbnail_url,
+                )
+                .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
+            )
+            if since_year is not None:
+                ev_query = ev_query.filter(SuKien.nam_dien_ra >= since_year)
 
-        if since_year is None:
-            # Lưu vào RAM Cache trong 30 phút (1800 giây)
-            _OFFLINE_PACK_CACHE["data"] = payload
-            _OFFLINE_PACK_CACHE["expires_at"] = now + 1800
-        else:
-            # Lưu cache từng phần tối đa 16 mốc năm trong 5 phút (300 giây)
-            expired_keys = [k for k, v in _OFFLINE_PARTIAL_CACHE.items() if now >= v["expires_at"]]
-            for k in expired_keys:
-                del _OFFLINE_PARTIAL_CACHE[k]
-            if len(_OFFLINE_PARTIAL_CACHE) >= _OFFLINE_PARTIAL_MAX_ENTRIES:
-                oldest_key = min(_OFFLINE_PARTIAL_CACHE, key=lambda k: _OFFLINE_PARTIAL_CACHE[k]["expires_at"])
-                del _OFFLINE_PARTIAL_CACHE[oldest_key]
-            _OFFLINE_PARTIAL_CACHE[since_year] = {"data": payload, "expires_at": now + 300}
+            events = (
+                ev_query.order_by(
+                    SuKien.nam_dien_ra.asc(),
+                    SuKien.thang_dien_ra.asc().nulls_last(),
+                    SuKien.ngay_dien_ra.asc().nulls_last(),
+                    SuKien.id.asc(),
+                )
+                .all()
+            )
+
+            links_query = db.query(
+                LienKetSuKien.id_sukien_goc,
+                LienKetSuKien.id_sukien_lien_quan,
+                LienKetSuKien.loai_lien_ket,
+            )
+            if since_year is not None:
+                event_ids = [ev.id for ev in events]
+                links = (
+                    links_query.filter(
+                        LienKetSuKien.id_sukien_goc.in_(event_ids),
+                        LienKetSuKien.id_sukien_lien_quan.in_(event_ids),
+                    ).all()
+                    if event_ids
+                    else []
+                )
+                try:
+                    cau_hoi_quiz_list = (
+                        quiz_db.query(CauHoiQuiz)
+                        .filter(CauHoiQuiz.id_sukien.in_(event_ids))
+                        .order_by(CauHoiQuiz.id.asc())
+                        .all()
+                        if event_ids
+                        else []
+                    )
+                except SQLAlchemyError:
+                    logger.warning("DB 2 lỗi khi tải cau_hoi_quiz cho offline-pack (since_year=%s)", since_year, exc_info=True)
+                    quiz_db.rollback()
+                    cau_hoi_quiz_list = []
+                    quiz_db_ok = False
+            else:
+                links = links_query.all()
+                try:
+                    cau_hoi_quiz_list = quiz_db.query(CauHoiQuiz).order_by(CauHoiQuiz.id.asc()).all()
+                except SQLAlchemyError:
+                    logger.warning("DB 2 lỗi khi tải cau_hoi_quiz cho offline-pack toàn phần", exc_info=True)
+                    quiz_db.rollback()
+                    cau_hoi_quiz_list = []
+                    quiz_db_ok = False
+
+            try:
+                cau_hoi_list = quiz_db.query(CauHoiOnTap).order_by(CauHoiOnTap.id.asc()).all()
+            except SQLAlchemyError:
+                logger.warning("DB 2 lỗi khi tải cau_hoi_on_tap cho offline-pack", exc_info=True)
+                quiz_db.rollback()
+                cau_hoi_list = []
+                quiz_db_ok = False
+
+            payload = {
+                "synced_at": int(time.time()),
+                "quiz_sync_complete": quiz_db_ok,
+                "total_eras": len(eras),
+                "total_events": len(events),
+                "total_cau_hoi_quiz": len(cau_hoi_quiz_list),
+                "total_cau_hoi": len(cau_hoi_list),
+                "eras": [
+                    {
+                        "id": era.id,
+                        "ten_giai_doan": era.ten_giai_doan,
+                        "nam_bat_dau": era.nam_bat_dau,
+                        "nam_ket_thuc": era.nam_ket_thuc,
+                        "loai_hinh": era.loai_hinh,
+                        "mo_ta": era.mo_ta_ngan,
+                    }
+                    for era in eras
+                ],
+                "events": [
+                    {
+                        "id": ev.id,
+                        "id_giai_doan": ev.id_giai_doan,
+                        "ten_sukien": ev.ten_sukien,
+                        "nam_dien_ra": ev.nam_dien_ra,
+                        "thang_dien_ra": ev.thang_dien_ra,
+                        "ngay_dien_ra": ev.ngay_dien_ra,
+                        "noi_dung_tom_tat": ev.noi_dung_tom_tat,
+                        "noi_dung_chi_tiet": ev.noi_dung_chi_tiet,
+                        "thumbnail_url": ev.thumbnail_url,
+                    }
+                    for ev in events
+                ],
+                "links": [
+                    {
+                        "id_sukien_goc": lk.id_sukien_goc,
+                        "id_sukien_lien_quan": lk.id_sukien_lien_quan,
+                        "loai_lien_ket": lk.loai_lien_ket,
+                    }
+                    for lk in links
+                ],
+                "cau_hoi_quiz": [serialize_question(q) for q in cau_hoi_quiz_list],
+                "cau_hoi_on_tap": [serialize_question(q) for q in cau_hoi_list],
+            }
+        finally:
+            db.close()
+            quiz_db.close()
+
+        # Chỉ lưu vào cache khi dữ liệu DB 2 đầy đủ để tránh đầu độc cache 30 phút
+        if quiz_db_ok:
+            if since_year is None:
+                _OFFLINE_PACK_CACHE["data"] = payload
+                _OFFLINE_PACK_CACHE["expires_at"] = now_mono + 1800
+            else:
+                expired_keys = [k for k, v in _OFFLINE_PARTIAL_CACHE.items() if now_mono >= v["expires_at"]]
+                for k in expired_keys:
+                    del _OFFLINE_PARTIAL_CACHE[k]
+                if len(_OFFLINE_PARTIAL_CACHE) >= _OFFLINE_PARTIAL_MAX_ENTRIES:
+                    oldest_key = min(_OFFLINE_PARTIAL_CACHE, key=lambda k: _OFFLINE_PARTIAL_CACHE[k]["expires_at"])
+                    del _OFFLINE_PARTIAL_CACHE[oldest_key]
+                _OFFLINE_PARTIAL_CACHE[since_year] = {"data": payload, "expires_at": now_mono + 300}
 
         return payload
 
-# 5. XÁC THỰC NGƯỜI DÙNG & TIẾN TRÌNH ĐỌC
-@app.post("/api/v1/auth/register", tags=["Auth"])
-def register(req: RegisterRequest, request: Request, db: Session = Depends(get_db)):
-    _check_rate_limit(request, "auth_register", max_calls=10, window_sec=60)
-    if db.query(User).filter(
-        (func.lower(User.username) == req.username.lower()) | (func.lower(User.email) == req.email)
-    ).first():
-        raise HTTPException(status_code=400, detail="Tên đăng nhập hoặc email đã tồn tại")
 
-    new_user = User(
-        username=req.username,
-        email=req.email,
-        password_hash=hash_password(req.password),
-        ho_ten=req.ho_ten,
-        role="USER"
-    )
-    db.add(new_user)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=400, detail="Tên đăng nhập hoặc email đã tồn tại")
-    db.refresh(new_user)
-    return {
-        "message": "Đăng ký thành công",
-        "user_id": str(new_user.id),
-        "username": new_user.username,
-        "email": new_user.email,
-        "ho_ten": new_user.ho_ten,
-        "role": new_user.role
-    }
-
-
-@app.post("/api/v1/auth/login", tags=["Auth"])
-def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    _check_rate_limit(request, "auth_login", max_calls=20, window_sec=60)
-    user = db.query(User).filter(func.lower(User.username) == req.username.lower()).first()
-    if not user or not verify_password(req.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sai tài khoản hoặc mật khẩu")
-
-    if not user.is_active:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tài khoản này hiện đang bị khóa")
-
-    return {
-        "message": "Đăng nhập thành công",
-        "user_id": str(user.id),
-        "username": user.username,
-        "email": user.email,
-        "ho_ten": user.ho_ten,
-        "role": user.role
-    }
-
-
-@app.get("/api/v1/auth/session/{user_id}", tags=["Auth"])
-def verify_saved_session(user_id: uuid.UUID, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user or not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa"
-        )
-    return {
-        "valid": True,
-        "user_id": str(user.id),
-        "username": user.username,
-        "email": user.email,
-        "ho_ten": user.ho_ten,
-        "role": user.role
-    }
-
-
-@app.post("/api/v1/reading-progress", tags=["Reading Progress"])
-def save_reading_progress(req: ProgressUpdateRequest, db: Session = Depends(get_db)):
-    if not db.query(User.id).filter(User.id == req.id_user).first():
-        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng")
-    if not db.query(SuKien.id).filter(SuKien.id == req.id_sukien).first():
-        raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
-
-    stmt = insert(TienTrinhDoc).values(
-        id_user=req.id_user,
-        id_sukien=req.id_sukien,
-        toa_do_scroll=req.toa_do_scroll,
-        phan_tram_hoan_thanh=req.phan_tram_hoan_thanh,
-        da_hoan_thanh=req.da_hoan_thanh
-    ).on_conflict_do_update(
-        index_elements=["id_user", "id_sukien"],
-        set_={
-            "toa_do_scroll": req.toa_do_scroll,
-            "phan_tram_hoan_thanh": req.phan_tram_hoan_thanh,
-            "da_hoan_thanh": req.da_hoan_thanh,
-            "last_read_at": func.now()
-        }
-    )
-    try:
-        db.execute(stmt)
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=400,
-            detail="Dữ liệu tiến trình đọc không hợp lệ hoặc vi phạm ràng buộc dữ liệu"
-        )
-    return {
-        "message": "Cập nhật tiến trình đọc thành công",
-        "id_user": str(req.id_user),
-        "id_sukien": req.id_sukien,
-        "da_hoan_thanh": req.da_hoan_thanh
-    }
-
-
-@app.get("/api/v1/reading-progress/{user_id}/summary", tags=["Reading Progress"])
-def get_user_reading_summary(
-    user_id: uuid.UUID,
-    limit: int = Query(10, ge=1, le=50, description="Số bài vừa đọc gần đây muốn hiển thị"),
-    db: Session = Depends(get_db)
-):
-    if not db.query(User.id).filter(User.id == user_id).first():
-        raise HTTPException(status_code=404, detail="Không tìm thấy người dùng")
-
-    total_system_events = db.query(func.count(SuKien.id)).scalar() or 0
-
-    completed_count = (
-        db.query(func.count(TienTrinhDoc.id))
-        .filter(TienTrinhDoc.id_user == user_id, TienTrinhDoc.da_hoan_thanh == True)
-        .scalar() or 0
-    )
-
-    in_progress_count = (
-        db.query(func.count(TienTrinhDoc.id))
-        .filter(TienTrinhDoc.id_user == user_id, TienTrinhDoc.da_hoan_thanh == False)
-        .scalar() or 0
-    )
-
-    thumb_sub = get_thumbnail_subquery(db)
-    recent_rows = (
-        db.query(
-            TienTrinhDoc.id_sukien,
-            SuKien.ten_sukien,
-            SuKien.nam_dien_ra,
-            GiaiDoanLichSu.ten_giai_doan,
-            TienTrinhDoc.toa_do_scroll,
-            TienTrinhDoc.phan_tram_hoan_thanh,
-            TienTrinhDoc.da_hoan_thanh,
-            TienTrinhDoc.last_read_at,
-            thumb_sub.c.thumbnail_url
-        )
-        .join(SuKien, TienTrinhDoc.id_sukien == SuKien.id)
-        .outerjoin(GiaiDoanLichSu, SuKien.id_giai_doan == GiaiDoanLichSu.id)
-        .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
-        .filter(TienTrinhDoc.id_user == user_id)
-        .order_by(TienTrinhDoc.last_read_at.desc())
-        .limit(limit)
-        .all()
-    )
-
-    recent_list = [
-        {
-            "id_sukien": r.id_sukien,
-            "ten_sukien": r.ten_sukien,
-            "nam_dien_ra": r.nam_dien_ra,
-            "ten_giai_doan": r.ten_giai_doan,
-            "toa_do_scroll": r.toa_do_scroll,
-            "phan_tram_hoan_thanh": r.phan_tram_hoan_thanh,
-            "da_hoan_thanh": r.da_hoan_thanh,
-            "quiz_unlocked": r.da_hoan_thanh,  # Cờ báo cho Tùng biết sự kiện này đã đủ điều kiện mở câu hỏi ôn tập chưa
-            "last_read_at": r.last_read_at,
-            "thumbnail_url": r.thumbnail_url
-        }
-        for r in recent_rows
-    ]
-
-    return {
-        "user_id": str(user_id),
-        "total_system_events": total_system_events,
-        "completed_events": completed_count,
-        "in_progress_events": in_progress_count,
-        "completion_percentage": round((completed_count / total_system_events) * 100, 2) if total_system_events else 0.0,
-        "last_active_event": recent_list[0] if recent_list else None,  # Sự kiện vừa đọc gần nhất để khôi phục nhanh
-        "recent_history": recent_list
-    }
-
-
-@app.get("/api/v1/reading-progress/{user_id}/{event_id}", tags=["Reading Progress"])
-def get_reading_progress(
-    user_id: uuid.UUID,
-    event_id: int = Path(..., ge=PG_INT_MIN, le=PG_INT_MAX),
-    db: Session = Depends(get_db)
-):
-    progress = (
-        db.query(TienTrinhDoc)
-        .filter(TienTrinhDoc.id_user == user_id, TienTrinhDoc.id_sukien == event_id)
-        .first()
-    )
-    if not progress:
-        return {
-            "id_sukien": event_id,
-            "toa_do_scroll": 0,
-            "phan_tram_hoan_thanh": 0.0,
-            "da_hoan_thanh": False,
-            "quiz_unlocked": False,
-            "last_read_at": None
-        }
-    return {
-        "id_sukien": progress.id_sukien,
-        "toa_do_scroll": progress.toa_do_scroll,
-        "phan_tram_hoan_thanh": progress.phan_tram_hoan_thanh,
-        "da_hoan_thanh": progress.da_hoan_thanh,
-        "quiz_unlocked": progress.da_hoan_thanh,
-        "last_read_at": progress.last_read_at
-    }
-
-
-# 6. ĐĂNG KÝ ROUTER QUIZ, ÔN TẬP, KẾT QUẢ & BÌNH LUẬN (TÁCH FILE TRÁNH CONFLICT VỚI MAIN)
+# 5. ĐĂNG KÝ CÁC ROUTER
+app.include_router(auth_router)
 app.include_router(quiz_comments_router)
+app.include_router(home_context_router)

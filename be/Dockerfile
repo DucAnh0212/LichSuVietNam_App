@@ -8,10 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Thiết lập thư mục làm việc trong container
 WORKDIR /app
 
-# Cài đặt các thư viện hệ thống cần thiết (gcc, libpq-dev hỗ trợ biên dịch psycopg2, mwparserfromhell...)
+# Chỉ cài curl cho healthcheck (psycopg2-binary đã đóng gói sẵn libpq, không cần gcc/libpq-dev)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libpq-dev \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
@@ -30,6 +28,9 @@ USER appuser
 
 # Expose cổng 8000 của FastAPI/Uvicorn
 EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -fsS http://localhost:8000/health/ready || exit 1
 
 # Lệnh khởi chạy server FastAPI
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

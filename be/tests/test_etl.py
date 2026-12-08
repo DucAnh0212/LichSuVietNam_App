@@ -1,0 +1,214 @@
+import os
+import sys
+import types
+import unittest
+
+BE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BE_DIR not in sys.path:
+    sys.path.insert(0, BE_DIR)
+
+from etl.cloud_helper import build_event_image_id, slugify_vietnamese
+from etl.crawl_wiki import auto_detect_date, find_era_id
+from etl.crawl_youtube import evaluate_video_relevance
+from etl.data_cleaner import clean_wiki_text, parse_historical_date
+from etl.seed_eras import DANH_SACH_GIAI_DOAN
+
+
+def _build_era_objs():
+    return [
+        types.SimpleNamespace(
+            id=idx,
+            ten_giai_doan=item["ten"],
+            nam_bat_dau=item["bat_dau"],
+            nam_ket_thuc=item["ket_thuc"],
+            loai_hinh=item["loai"],
+        )
+        for idx, item in enumerate(DANH_SACH_GIAI_DOAN, 1)
+    ]
+
+
+class ETLPipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.eras = _build_era_objs()
+        self.era_by_id = {e.id: e.ten_giai_doan for e in self.eras}
+
+    # 1. PARSER NGÀY THÁNG KHÔNG LẤY NHẦM SỐ QUÂN / TCN LẠC NGỮ CẢNH
+    def test_parse_historical_date_accuracy(self):
+        self.assertEqual(parse_historical_date("ngày 7 tháng 5 năm 1954"), (1954, 5, 7))
+        self.assertEqual(parse_historical_date("30/4/1975"), (1975, 4, 30))
+        self.assertEqual(parse_historical_date("tháng 11 năm 938"), (938, 11, None))
+        self.assertEqual(parse_historical_date("năm 2879 TCN"), (-2879, None, None))
+        self.assertEqual(parse_historical_date("ngày 2 tháng 9", default_year=1945), (1945, 9, 2))
+        # Ngày 31/2 không hợp lệ -> chỉ giữ tháng/năm, bỏ ngày
+        self.assertEqual(parse_historical_date("ngày 31 tháng 2 năm 1954"), (1954, 2, None))
+
+    def test_auto_detect_date_ignores_troop_counts_and_stray_bce(self):
+        long_text = (
+            "Trận Bạch Đằng diễn ra vào tháng 4 năm 1288 trên sông Bạch Đằng, kế thừa truyền thống "
+            "giữ nước từ thời Hùng Vương (2879 TCN). "
+            + ("Chi tiết chiến thuật và diễn biến lịch sử. " * 25)
+            + "Quân địch thiệt hại khoảng 450 chiến thuyền và 600 binh sĩ."
+        )
+        y, m, d = auto_detect_date("Trận Bạch Đằng (1288)", long_text, infobox_date_text="Thời gian 9 tháng 4 năm 1288")
+        self.assertEqual((y, m, d), (1288, 4, 9))
+
+        # Không có Infobox: vẫn lấy 1288, không bị số 600 cuối đoạn hay chữ TCN ở xa làm sai dấu
+        y2, m2, _ = auto_detect_date("Trận Bạch Đằng (1288)", long_text, infobox_date_text="")
+        self.assertEqual(y2, 1288)
+        self.assertEqual(m2, 4)
+
+    # 2. GÁN ĐÚNG THỜI KỲ TẠI CÁC MỐC GIAO THỜI (1945, 1954, 1975, 1986)
+    def test_find_era_id_transition_years(self):
+        # 1954: Điện Biên Phủ (7/5) và Genève (21/7) phải thuộc Kháng chiến chống Pháp
+        self.assertEqual(self.era_by_id[find_era_id(1954, self.eras, 5, 7)], "Kháng chiến chống Pháp (VNDCCH)")
+        self.assertEqual(self.era_by_id[find_era_id(1954, self.eras, 7, 21)], "Kháng chiến chống Pháp (VNDCCH)")
+        self.assertEqual(self.era_by_id[find_era_id(1954, self.eras, 9, 1)], "Kháng chiến chống Mỹ cứu nước")
+
+        # 1975: Chiến dịch Tây Nguyên (4/3) & Hồ Chí Minh (30/4) phải thuộc Kháng chiến chống Mỹ
+        self.assertEqual(self.era_by_id[find_era_id(1975, self.eras, 3, 4)], "Kháng chiến chống Mỹ cứu nước")
+        self.assertEqual(self.era_by_id[find_era_id(1975, self.eras, 4, 30)], "Kháng chiến chống Mỹ cứu nước")
+        self.assertEqual(self.era_by_id[find_era_id(1975, self.eras, 7, 1)], "Thời kỳ Thống nhất & Bao cấp")
+
+        # 1945: Cách mạng Tháng Tám (19/8) -> Kháng chiến chống Pháp; trước đó -> Pháp thuộc
+        self.assertEqual(self.era_by_id[find_era_id(1945, self.eras, 3, 9)], "Thời kỳ Pháp thuộc")
+        self.assertEqual(self.era_by_id[find_era_id(1945, self.eras, 8, 19)], "Kháng chiến chống Pháp (VNDCCH)")
+
+        # 1986: Đại hội VI (15/12) -> Đổi Mới & Hội nhập
+        self.assertEqual(self.era_by_id[find_era_id(1986, self.eras, 12, 15)], "Thời kỳ Đổi Mới & Hội nhập")
+
+        # Năm ngoài biên -> None (không gán bừa phần tử 0)
+        self.assertIsNone(find_era_id(3000, self.eras))
+
+    # 3. BỘ LỌC YOUTUBE GIỮ PHIM TÀI LIỆU VTV NHIỀU TẬP & CHẶN GIẢ MẠO TÊN KÊNH
+    def test_youtube_relevance_filter(self):
+        ok_doc, trusted_doc, reason = evaluate_video_relevance(
+            raw_title="Phim tài liệu Chiến dịch Điện Biên Phủ 1954 - Tập 1",
+            channel_name="VTV1",
+            raw_event_title="Chiến dịch Điện Biên Phủ",
+            event_year=1954,
+        )
+        self.assertTrue(ok_doc, reason)
+        self.assertTrue(trusted_doc)
+
+        ok_spam, _, _ = evaluate_video_relevance(
+            raw_title="Review phim Điện Biên Phủ tập 1 cực cuốn",
+            channel_name="Kênh Giải Trí",
+            raw_event_title="Chiến dịch Điện Biên Phủ",
+            event_year=1954,
+        )
+        self.assertFalse(ok_spam)
+
+        # Kênh chứa chuỗi con "vtv" nhưng không đúng biên từ -> KHÔNG được tin cậy
+        ok_fake, trusted_fake, _ = evaluate_video_relevance(
+            raw_title="Điện Biên Phủ đẹp quá đi chơi thôi",
+            channel_name="lovevtv vlog",
+            raw_event_title="Chiến dịch Điện Biên Phủ",
+            event_year=1954,
+        )
+        self.assertFalse(trusted_fake)
+        self.assertFalse(ok_fake)
+
+        # Rác đường phố trùng tên danh nhân
+        ok_street, _, _ = evaluate_video_relevance(
+            raw_title="Mở rộng đường Hai Bà Trưng năm 2024",
+            channel_name="Tin Tức Giao Thông",
+            raw_event_title="Khởi nghĩa Hai Bà Trưng",
+            event_year=40,
+        )
+        self.assertFalse(ok_street)
+
+    # 4. CLEAN TEXT & CLOUD HELPER
+    def test_clean_wiki_and_slug_helper(self):
+        cleaned = clean_wiki_text("<p>Chiến thắng Bạch Đằng<sup class='reference'>[1]</sup> năm 938 [cần dẫn nguồn].</p>")
+        self.assertEqual(cleaned, "Chiến thắng Bạch Đằng năm 938.")
+        self.assertEqual(slugify_vietnamese("Khởi nghĩa Đinh Bộ Lĩnh"), "khoi_nghia_dinh_bo_linh")
+        self.assertEqual(build_event_image_id(7, "Trận Bạch Đằng (938)", 938), "sk_0007_tran_bach_dang_938")
+        self.assertEqual(build_event_image_id(1, "Văn Lang", -2879), "sk_0001_van_lang_2879tcn")
+
+    # 5. SEED USERS: THANG ĐO 10..100% VÀ CHẠY LẠI KHÔNG CRASH UNIQUE CONSTRAINT
+    def test_seed_users_scale_and_idempotency(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from sqlalchemy.pool import StaticPool
+
+        from database_config import Base, CORE_TABLES, GiaiDoanLichSu, SuKien, TienTrinhDoc
+        from etl import seed_users
+
+        eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        Base.metadata.create_all(bind=eng, tables=CORE_TABLES)
+        test_session = sessionmaker(autocommit=False, autoflush=False, bind=eng, expire_on_commit=False)
+
+        db = test_session()
+        try:
+            db.add(GiaiDoanLichSu(id=1, ten_giai_doan="Test Era", nam_bat_dau=900, nam_ket_thuc=1000, loai_hinh="PHONG_KIEN"))
+            db.flush()
+            db.add_all([
+                SuKien(id=2, id_giai_doan=1, ten_sukien="Event A", nam_dien_ra=938),
+                SuKien(id=3, id_giai_doan=1, ten_sukien="Event B", nam_dien_ra=939),
+            ])
+            db.commit()
+        finally:
+            db.close()
+
+        orig = seed_users.SessionLocal
+        seed_users.SessionLocal = test_session
+        try:
+            seed_users.seed_users_and_progress(num_random_users=2)
+            # Chạy lần 2 không được lỗi uq_user_sukien trên admin_test
+            seed_users.seed_users_and_progress(num_random_users=1)
+        finally:
+            seed_users.SessionLocal = orig
+
+        db = test_session()
+        try:
+            rows = db.query(TienTrinhDoc).all()
+            self.assertGreater(len(rows), 0)
+            for row in rows:
+                if row.da_hoan_thanh:
+                    self.assertEqual(row.phan_tram_hoan_thanh, 100.0)
+                else:
+                    self.assertGreaterEqual(row.phan_tram_hoan_thanh, 10.0)
+                    self.assertLessEqual(row.phan_tram_hoan_thanh, 85.0)
+        finally:
+            db.close()
+            eng.dispose()
+
+    # 6. PHÂN TRANG MEDIAWIKI CATEGORY (CMCONTINUE)
+    def test_crawl_category_recursive_follows_cmcontinue(self):
+        from unittest.mock import patch
+        from etl import crawl_wiki
+
+        pages = [
+            {
+                "query": {"categorymembers": [{"ns": 0, "title": "Sự kiện trang 1"}]},
+                "continue": {"cmcontinue": "page2_token"},
+            },
+            {
+                "query": {"categorymembers": [{"ns": 0, "title": "Sự kiện trang 2"}]},
+            },
+        ]
+        call_idx = {"i": 0}
+
+        class FakeResp:
+            status_code = 200
+
+            def __init__(self, payload):
+                self._payload = payload
+
+            def json(self):
+                return self._payload
+
+        def fake_get(_url, params=None, **_kwargs):
+            idx = call_idx["i"]
+            call_idx["i"] += 1
+            return FakeResp(pages[idx])
+
+        with patch.object(crawl_wiki.requests, "get", side_effect=fake_get), patch.object(crawl_wiki.time, "sleep"):
+            titles = crawl_wiki.crawl_category_recursive("Thể loại:Test", depth=0)
+
+        self.assertEqual(titles, {"Sự kiện trang 1", "Sự kiện trang 2"})
+        self.assertEqual(call_idx["i"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
