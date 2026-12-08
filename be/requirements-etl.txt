@@ -1,0 +1,11 @@
+# Dependencies bổ sung cho pipeline ETL (Wikipedia, YouTube, Cloudinary, Seed)
+-r requirements.txt
+beautifulsoup4==4.15.0
+certifi==2026.10.23
+charset-normalizer==3.5.2
+cloudinary==1.46.3
+Faker==40.43.0
+requests==2.34.2
+six==1.17.0
+soupsieve==3.0.4
+urllib3==2.8.0

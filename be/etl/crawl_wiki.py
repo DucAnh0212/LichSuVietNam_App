@@ -1,32 +1,35 @@
-import sys
+import logging
 import os
 import re
+import sys
 import time
-import logging
-import requests
-from bs4 import BeautifulSoup
+from typing import Optional
+
 import cloudinary
 import cloudinary.uploader
+import requests
+from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 
-logging.basicConfig(level=logging.ERROR)
+logging.basicConfig(level=logging.WARNING)
 logging.getLogger("sqlalchemy.engine").setLevel(logging.ERROR)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(BASE_DIR)
+if BASE_DIR not in sys.path:
+    sys.path.append(BASE_DIR)
 load_dotenv(dotenv_path=os.path.join(BASE_DIR, ".env"))
 
 cloudinary.config(
     cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
     api_key=os.getenv("CLOUDINARY_API_KEY"),
     api_secret=os.getenv("CLOUDINARY_API_SECRET"),
-    secure=True
+    secure=True,
 )
 
 from sqlalchemy.orm import sessionmaker
-from database_config import engine, GiaiDoanLichSu, SuKien, LienKetSuKien, Media
-from etl.data_cleaner import clean_wiki_text, split_summary_and_detail, parse_historical_date
-from etl.cloud_helper import build_event_Image_id
+from database_config import GiaiDoanLichSu, LienKetSuKien, Media, SuKien, engine
+from etl.cloud_helper import build_event_image_id
+from etl.data_cleaner import clean_wiki_text, parse_historical_date, split_summary_and_detail
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, expire_on_commit=False)
 
@@ -89,7 +92,7 @@ CORE_SEED_EVENTS = [
     {"wiki_title": "Chiến dịch Huế – Đà Nẵng", "nam": 1975, "thang": 3, "ngay": 21},
     {"wiki_title": "Trận Xuân Lộc", "nam": 1975, "thang": 4, "ngay": 9},
     {"wiki_title": "Chiến dịch Hồ Chí Minh", "nam": 1975, "thang": 4, "ngay": 30},
-    {"wiki_title": "Đổi Mới", "nam": 1986, "thang": 12, "ngay": 15}
+    {"wiki_title": "Đổi Mới", "nam": 1986, "thang": 12, "ngay": 15},
 ]
 
 ROOT_CATEGORIES = [
@@ -98,17 +101,72 @@ ROOT_CATEGORIES = [
     "Thể loại:Chiến dịch trong Chiến tranh Đông Dương",
     "Thể loại:Khởi nghĩa Việt Nam",
     "Thể loại:Chiến tranh liên quan tới Việt Nam",
-    "Thể loại:Sự kiện lịch sử Việt Nam"
+    "Thể loại:Sự kiện lịch sử Việt Nam",
 ]
 
 IGNORE_KEYWORDS = ["Bản mẫu:", "Thể loại:", "Danh sách", "Cổng thông tin:", "Wikipedia:", "Chủ đề:"]
+MAX_HISTORICAL_YEAR = 2020
+CONTEMPORARY_OFFTOPIC_KEYWORDS = (
+    "từ chức",
+    "miễn nhiệm",
+    "bãi nhiệm",
+    "khởi tố",
+    "bắt tạm giam",
+    "đại án",
+    "vụ án",
+    "tham nhũng",
+    "bê bối",
+    "scandal",
+    "covid-19",
+    "đại dịch covid",
+    "sea games",
+    "aff cup",
+    "asian cup",
+    "đại hội thể thao",
+    "bầu cử quốc hội khóa",
+    "hoa hậu",
+    "bão số ",
+    "áp thấp nhiệt đới",
+    "tai nạn giao thông",
+    "sập cầu",
+    "vụ cháy",
+)
+_TITLE_PAREN_RANGE_RE = re.compile(
+    r"\(\s*(\d{2,4})\s*(TCN|TrCN)?\s*[-–—]\s*(\d{2,4})\s*(TCN|TrCN)?\s*\)",
+    re.IGNORECASE,
+)
+_TITLE_PAREN_SINGLE_RE = re.compile(
+    r"\(\s*(\d{2,4})\s*(TCN|TrCN)?\s*\)",
+    re.IGNORECASE,
+)
+_TITLE_TRAILING_YEAR_RE = re.compile(
+    r"(?<!số\s)(?<!quân\s)(?<!đoàn\s)(?<!đường\s)(?<!lộ\s)(?:,\s*|\s+)(1\d{3}|20[0-2]\d)\s*$",
+    re.IGNORECASE,
+)
 BAD_IMAGE_KEYWORDS = [
-    "flag_of", "medals", "icon", "padlock", "question_book", "commons-logo", 
-    "stub", "ambox", "edit-ltr", "wikisource", "nuvola", "crystal_clear", 
-    "symbol", "co_hieu", "quoc_ky", "map_pointer"
+    "flag_of", "medals", "icon", "padlock", "question_book", "commons-logo",
+    "stub", "ambox", "edit-ltr", "wikisource", "nuvola", "crystal_clear",
+    "symbol", "co_hieu", "quoc_ky", "map_pointer",
 ]
 
-def crawl_category_recursive(category_title: str, depth: int = 2, visited_cats=None, collected_titles=None):
+# Mốc (tháng, ngày) bắt đầu giai đoạn MỚI tại các năm giao thời trùng nhau giữa 2 giai đoạn
+_ERA_TRANSITION_CUTOFFS = {
+    1945: (8, 19),   # Từ Cách mạng Tháng Tám 19/8/1945 -> Kháng chiến chống Pháp (VNDCCH)
+    1954: (7, 22),   # Điện Biên Phủ (7/5) & Genève (21/7) thuộc Kháng chiến chống Pháp; sau 21/7 -> Chống Mỹ
+    1975: (5, 1),    # Đại thắng 30/4/1975 và các chiến dịch mùa Xuân 1975 thuộc Kháng chiến chống Mỹ
+    1986: (12, 15),  # Đại hội VI (15/12/1986) mở đầu Thời kỳ Đổi Mới & Hội nhập
+}
+# Các năm giao thời mà sự kiện không rõ tháng/ngày mặc định thuộc giai đoạn khép lại (kết thúc chiến tranh)
+_PREFER_CLOSING_ERA_YEARS = {1954, 1975}
+
+
+def crawl_category_recursive(
+    category_title: str,
+    depth: int = 2,
+    visited_cats=None,
+    collected_titles=None,
+    max_pages: int = 20,
+):
     if visited_cats is None:
         visited_cats = set()
     if collected_titles is None:
@@ -117,17 +175,26 @@ def crawl_category_recursive(category_title: str, depth: int = 2, visited_cats=N
         return collected_titles
 
     visited_cats.add(category_title)
-    params = {
-        "action": "query",
-        "list": "categorymembers",
-        "cmtitle": category_title,
-        "cmlimit": "max",
-        "format": "json"
-    }
-    try:
-        res = requests.get(WIKI_API_URL, params=params, headers=HEADERS, timeout=15)
-        if res.status_code == 200:
-            members = res.json().get("query", {}).get("categorymembers", [])
+    cmcontinue = None
+    pages_fetched = 0
+
+    while pages_fetched < max_pages:
+        params = {
+            "action": "query",
+            "list": "categorymembers",
+            "cmtitle": category_title,
+            "cmlimit": "max",
+            "format": "json",
+        }
+        if cmcontinue:
+            params["cmcontinue"] = cmcontinue
+
+        try:
+            res = requests.get(WIKI_API_URL, params=params, headers=HEADERS, timeout=15)
+            if res.status_code != 200:
+                break
+            data = res.json()
+            members = data.get("query", {}).get("categorymembers", [])
             for m in members:
                 ns = m.get("ns")
                 title = m.get("title", "")
@@ -137,10 +204,19 @@ def crawl_category_recursive(category_title: str, depth: int = 2, visited_cats=N
                     collected_titles.add(title)
                 elif ns == 14 and depth > 0:
                     time.sleep(0.15)
-                    crawl_category_recursive(title, depth - 1, visited_cats, collected_titles)
-    except Exception as e:
-        print(f"\n Lỗi quét thể loại '{category_title}': {e}")
+                    crawl_category_recursive(title, depth - 1, visited_cats, collected_titles, max_pages=max_pages)
+
+            pages_fetched += 1
+            cmcontinue = data.get("continue", {}).get("cmcontinue")
+            if not cmcontinue:
+                break
+            time.sleep(0.1)
+        except Exception as e:
+            print(f"\n Lỗi quét thể loại '{category_title}': {e}")
+            break
+
     return collected_titles
+
 
 def is_valid_content_image(img_tag) -> bool:
     src = (img_tag.get("src") or "").lower()
@@ -154,6 +230,7 @@ def is_valid_content_image(img_tag) -> bool:
         return False
     return True
 
+
 def safe_download_image_bytes(wiki_url: str):
     if not wiki_url:
         return None
@@ -161,7 +238,6 @@ def safe_download_image_bytes(wiki_url: str):
         wiki_url = "https:" + wiki_url
 
     candidates = []
-    # Thử tăng độ phân giải lên 800px
     if re.search(r"/\d+px-", wiki_url):
         candidates.append(re.sub(r"/\d+px-", "/800px-", wiki_url))
         candidates.append(re.sub(r"/\d+px-", "/500px-", wiki_url))
@@ -176,7 +252,8 @@ def safe_download_image_bytes(wiki_url: str):
             continue
     return None
 
-def upload_image_to_cloudinary_strict(img_bytes, public_id: str) -> str:
+
+def upload_image_to_cloudinary_strict(img_bytes, public_id: str) -> Optional[str]:
     if not img_bytes:
         return None
     try:
@@ -192,16 +269,17 @@ def upload_image_to_cloudinary_strict(img_bytes, public_id: str) -> str:
             resource_type="image",
             transformation=[
                 {"width": 1200, "crop": "limit"},
-                {"quality": "auto", "fetch_format": "auto"}
-            ]
+                {"quality": "auto", "fetch_format": "auto"},
+            ],
         )
         return response.get("secure_url")
     except Exception as e:
         logging.warning("Cloudinary upload failed for %s: %s", public_id, e)
         return None
 
-def fetch_wiki_article_rich(title: str):
-    # 1. Lấy thông tin cơ bản và liên kết nhân quả
+
+def fetch_wiki_article_rich(title: str, max_link_pages: int = 5):
+    # 1. Lấy thông tin cơ bản và phân trang đầy đủ liên kết nhân quả
     q_params = {
         "action": "query",
         "format": "json",
@@ -209,12 +287,13 @@ def fetch_wiki_article_rich(title: str):
         "prop": "extracts|links",
         "explaintext": True,
         "pllimit": "max",
-        "redirects": 1
+        "redirects": 1,
     }
     res = requests.get(WIKI_API_URL, params=q_params, headers=HEADERS, timeout=15)
     res.raise_for_status()
-    pages = res.json().get("query", {}).get("pages", {})
-    
+    data = res.json()
+    pages = data.get("query", {}).get("pages", {})
+
     page_info = None
     for pid, pinfo in pages.items():
         if pid != "-1":
@@ -225,7 +304,30 @@ def fetch_wiki_article_rich(title: str):
 
     actual_title = page_info.get("title", title)
     raw_extract = page_info.get("extract", "")
-    links = [lk["title"] for lk in page_info.get("links", []) if lk.get("ns") == 0]
+    links_set = {lk["title"] for lk in page_info.get("links", []) if lk.get("ns") == 0}
+
+    plcontinue = data.get("continue", {}).get("plcontinue")
+    link_pages = 1
+    while plcontinue and link_pages < max_link_pages:
+        l_params = {
+            "action": "query",
+            "format": "json",
+            "titles": actual_title,
+            "prop": "links",
+            "pllimit": "max",
+            "plcontinue": plcontinue,
+        }
+        l_res = requests.get(WIKI_API_URL, params=l_params, headers=HEADERS, timeout=15)
+        if l_res.status_code != 200:
+            break
+        l_data = l_res.json()
+        for pid, pinfo in l_data.get("query", {}).get("pages", {}).items():
+            if pid != "-1":
+                for lk in pinfo.get("links", []):
+                    if lk.get("ns") == 0:
+                        links_set.add(lk["title"])
+        plcontinue = l_data.get("continue", {}).get("plcontinue")
+        link_pages += 1
 
     # 2. Bóc tách HTML để lấy ngày tháng Infobox và các ảnh kèm vị trí ngữ cảnh
     p_params = {
@@ -233,7 +335,7 @@ def fetch_wiki_article_rich(title: str):
         "format": "json",
         "page": actual_title,
         "prop": "text",
-        "redirects": 1
+        "redirects": 1,
     }
     infobox_date_text = ""
     inline_images = []
@@ -244,8 +346,7 @@ def fetch_wiki_article_rich(title: str):
             html_content = p_res.json().get("parse", {}).get("text", {}).get("*", "")
             if html_content:
                 soup = BeautifulSoup(html_content, "html.parser")
-                
-                # Trích xuất dòng thời gian từ Infobox
+
                 infobox = soup.find("table", class_=lambda c: c and "infobox" in c)
                 if infobox:
                     for tr in infobox.find_all("tr"):
@@ -253,7 +354,6 @@ def fetch_wiki_article_rich(title: str):
                         if any(k in row_text.lower() for k in ["thời gian", "ngày", "khởi sự"]):
                             infobox_date_text += " " + row_text
 
-                # Quét tối đa 10 ảnh minh họa chất lượng cao trong bài
                 figures = soup.find_all(["figure", "div"], class_=lambda c: c and ("thumb" in c or "mw-halign" in c))
                 for fig in figures:
                     img_tag = fig.find("img")
@@ -261,8 +361,7 @@ def fetch_wiki_article_rich(title: str):
                         raw_src = img_tag.get("src")
                         caption_tag = fig.find(["figcaption", "div"], class_=lambda c: c and "caption" in c) or fig.find("figcaption")
                         caption_text = clean_wiki_text(caption_tag.get_text(" ", strip=True)) if caption_tag else ""
-                        
-                        # Đoạn văn bản neo (Anchor) ngay trước bức ảnh để xác định vị trí chèn chuẩn xác
+
                         prev_p = fig.find_previous("p")
                         anchor_text = ""
                         if prev_p:
@@ -274,47 +373,158 @@ def fetch_wiki_article_rich(title: str):
                         section_name = clean_wiki_text(prev_heading.get_text(" ", strip=True)) if prev_heading else ""
 
                         if raw_src:
-                            inline_images.append({
-                                "raw_src": raw_src,
-                                "caption": caption_text,
-                                "anchor_text": anchor_text,
-                                "section": section_name
-                            })
-                        if len(inline_images) >= 10:  # Tối đa 10 ảnh / bài viết
+                            inline_images.append(
+                                {
+                                    "raw_src": raw_src,
+                                    "caption": caption_text,
+                                    "anchor_text": anchor_text,
+                                    "section": section_name,
+                                }
+                            )
+                        if len(inline_images) >= 10:
                             break
     except Exception:
-        pass
+        logging.warning("Không thể phân tích HTML của bài '%s'", actual_title, exc_info=True)
 
     return {
         "title": actual_title,
         "raw_text": raw_extract,
-        "infobox_date_text": infobox_date_text,
+        "infobox_date_text": infobox_date_text.strip(),
         "inline_images": inline_images,
-        "links": links
+        "links": sorted(links_set),
     }
 
-def auto_detect_date(title: str, raw_text: str, infobox_date_text: str = ""):
-    title_year_match = re.search(r"\b(\d{3,4})\b\s*(TCN|TrCN)?", title, re.IGNORECASE)
-    default_year = None
-    if title_year_match:
-        y = int(title_year_match.group(1))
-        is_bce = bool(title_year_match.group(2))
-        if -2879 <= (-y if is_bce else y) <= 2026:
-            default_year = -y if is_bce else y
 
-    combined_search_text = f"{infobox_date_text} \n {raw_text[:1500]}"
-    year, month, day = parse_historical_date(combined_search_text, default_year=default_year)
+def extract_title_year_constraint(title: str) -> tuple[Optional[int], Optional[int]]:
+    if not title:
+        return None, None
+
+    range_m = _TITLE_PAREN_RANGE_RE.search(title)
+    if range_m:
+        y1 = int(range_m.group(1))
+        bce1 = bool(range_m.group(2))
+        y2 = int(range_m.group(3))
+        bce2 = bool(range_m.group(4))
+        if bce2 and not bce1:
+            bce1 = True
+        s1 = -y1 if bce1 else y1
+        s2 = -y2 if bce2 else y2
+        low, high = (min(s1, s2), max(s1, s2))
+        if -2879 <= low <= 2026 and -2879 <= high <= 2026:
+            return low, high
+
+    single_m = _TITLE_PAREN_SINGLE_RE.search(title)
+    if single_m:
+        y = int(single_m.group(1))
+        signed_y = -y if single_m.group(2) else y
+        if -2879 <= signed_y <= 2026:
+            return signed_y, signed_y
+
+    trail_m = _TITLE_TRAILING_YEAR_RE.search(title.strip())
+    if trail_m:
+        y = int(trail_m.group(1))
+        if 1000 <= y <= 2026:
+            return y, y
+
+    return None, None
+
+
+def is_offtopic_contemporary_title(title: str, year: Optional[int] = None) -> Optional[str]:
+    if year is not None and year > MAX_HISTORICAL_YEAR:
+        return f"year_after_{MAX_HISTORICAL_YEAR}"
+
+    lowered = (title or "").strip().lower()
+    if not lowered:
+        return None
+
+    # Chỉ áp dụng bộ từ khóa thời sự cho giai đoạn đương đại (>= 2000 hoặc không rõ năm) để không dính Vụ án Lệ Chi Viên (1442)...
+    if year is None or year >= 2000:
+        for kw in CONTEMPORARY_OFFTOPIC_KEYWORDS:
+            if kw in lowered:
+                return f"contemporary_keyword:{kw.strip()}"
+    return None
+
+
+def auto_detect_date(title: str, raw_text: str, infobox_date_text: str = ""):
+    """Nhận diện mốc (năm, tháng, ngày): ưu tiên khóa năm rõ trên tiêu đề, rồi mới bóc tháng/ngày từ Infobox và đoạn mở đầu."""
+    min_title_y, max_title_y = extract_title_year_constraint(title or "")
+    single_title_year = min_title_y if (min_title_y is not None and min_title_y == max_title_y) else None
+    default_year = min_title_y
+
+    # Ưu tiên 1: Infobox (chính xác nhất cho ngày/tháng)
+    year, month, day = (None, None, None)
+    if infobox_date_text and infobox_date_text.strip():
+        ib_y, ib_m, ib_d = parse_historical_date(infobox_date_text, default_year=default_year)
+        if single_title_year is not None:
+            year = single_title_year
+            # Chỉ giữ tháng/ngày của Infobox nếu cùng năm với tiêu đề (tránh lấy 24/01/1376 gán cho Trận Đồ Bàn (1377))
+            if ib_y is None or ib_y == single_title_year:
+                month, day = ib_m, ib_d
+        else:
+            year, month, day = ib_y, ib_m, ib_d
+
+    # Ưu tiên 2: Nếu còn thiếu trường nào, chỉ đọc tối đa 300 ký tự đầu của đoạn mở đầu
+    if year is None or month is None:
+        lead_snippet = (raw_text or "").strip().split("\n\n", 1)[0][:300]
+        lead_y, lead_m, lead_d = parse_historical_date(lead_snippet, default_year=year or default_year)
+        if single_title_year is not None:
+            year = single_title_year
+            if month is None and lead_m is not None and (lead_y is None or lead_y == single_title_year):
+                month = lead_m
+                if day is None:
+                    day = lead_d
+        else:
+            if year is None:
+                year = lead_y
+            if month is None and lead_m is not None:
+                month = lead_m
+                if day is None:
+                    day = lead_d
+
+    if year is None:
+        year = default_year
+
+    # Nếu tiêu đề có khoảng năm (VD: 1367–1396) nhưng parser bắt năm nằm ngoài khoảng -> khóa về năm khởi đầu
+    if (
+        min_title_y is not None
+        and max_title_y is not None
+        and min_title_y < max_title_y
+        and year is not None
+        and not (min_title_y <= year <= max_title_y)
+    ):
+        year = min_title_y
+        month, day = None, None
 
     if year is not None and (-2879 <= year <= 2026):
         return year, month, day
     return default_year, None, None
 
-def find_era_id(year: int, eras_list):
+
+def find_era_id(year: int, eras_list, month: Optional[int] = None, day: Optional[int] = None) -> Optional[int]:
     matching = [e for e in eras_list if e.nam_bat_dau <= year <= e.nam_ket_thuc]
-    if matching:
-        matching.sort(key=lambda x: x.nam_bat_dau, reverse=True)
+    if not matching:
+        return None
+    if len(matching) == 1:
         return matching[0].id
-    return eras_list[0].id if eras_list else None
+
+    # Sắp xếp tất định: matching[0] là giai đoạn cũ (khép lại), matching[-1] là giai đoạn mới (mở đầu)
+    matching.sort(key=lambda x: (x.nam_bat_dau, x.nam_ket_thuc, x.id))
+    closing_era = matching[0]
+    opening_era = matching[-1]
+
+    cutoff = _ERA_TRANSITION_CUTOFFS.get(year)
+    if cutoff is not None:
+        if month is not None:
+            event_md = (month, day if day is not None else 1)
+            return opening_era.id if event_md >= cutoff else closing_era.id
+        return closing_era.id if year in _PREFER_CLOSING_ERA_YEARS else opening_era.id
+
+    if year in _PREFER_CLOSING_ERA_YEARS:
+        return closing_era.id
+    if month is not None and month <= 6:
+        return closing_era.id
+    return opening_era.id
+
 
 def inject_inline_images_into_detail(detail_text: str, uploaded_inline_list: list) -> str:
     if not uploaded_inline_list:
@@ -327,7 +537,6 @@ def inject_inline_images_into_detail(detail_text: str, uploaded_inline_list: lis
         tag_str = f"\n\n[[IMAGE:{item['cloud_url']}|{item['caption']}]]\n\n"
         placed = False
 
-        # Ưu tiên 1: Chèn ngay sau đoạn văn neo (Anchor Paragraph)
         anchor = item.get("anchor_text")
         if anchor and anchor in result_text:
             pos = result_text.find(anchor)
@@ -339,7 +548,6 @@ def inject_inline_images_into_detail(detail_text: str, uploaded_inline_list: lis
                 result_text += tag_str
                 placed = True
 
-        # Ưu tiên 2: Chèn ngay bên dưới tiêu đề mục (Section Header)
         if not placed:
             sec = item.get("section", "").replace("=", "").strip()
             if sec and sec in result_text:
@@ -348,7 +556,6 @@ def inject_inline_images_into_detail(detail_text: str, uploaded_inline_list: lis
                     result_text = pattern.sub(lambda m: f"{m.group(1)}{tag_str}", result_text, count=1)
                     placed = True
 
-        # Ưu tiên 3: Nếu không tìm thấy mốc nào, gom lại để chèn xen kẽ
         if not placed:
             unplaced_tags.append(tag_str)
 
@@ -360,6 +567,7 @@ def inject_inline_images_into_detail(detail_text: str, uploaded_inline_list: lis
 
     return result_text
 
+
 def upsert_event_and_media(db, eras, wiki_data, year, month, day, title_to_event_obj, event_links_map):
     actual_title = wiki_data["title"]
     clean_text = clean_wiki_text(wiki_data["raw_text"])
@@ -367,7 +575,7 @@ def upsert_event_and_media(db, eras, wiki_data, year, month, day, title_to_event
         return
 
     summary, detail = split_summary_and_detail(clean_text)
-    era_id = find_era_id(year, eras)
+    era_id = find_era_id(year, eras, month=month, day=day)
 
     existing_event = db.query(SuKien).filter(SuKien.ten_sukien == actual_title).first()
     if existing_event:
@@ -385,7 +593,7 @@ def upsert_event_and_media(db, eras, wiki_data, year, month, day, title_to_event
             thang_dien_ra=month,
             ngay_dien_ra=day,
             noi_dung_tom_tat=summary,
-            noi_dung_chi_tiet=detail
+            noi_dung_chi_tiet=detail,
         )
         db.add(event_obj)
         db.flush()
@@ -398,44 +606,53 @@ def upsert_event_and_media(db, eras, wiki_data, year, month, day, title_to_event
         if not img_bytes:
             continue
 
-        public_id = build_event_Image_id(
+        public_id = build_event_image_id(
             event_id=event_obj.id,
             event_title=f"{actual_title}_img{idx_img}",
-            event_year=year
+            event_year=year,
         )
 
         cloud_url = upload_image_to_cloudinary_strict(img_bytes, public_id)
         if cloud_url:
-            uploaded_inline.append({
-                "cloud_url": cloud_url,
-                "caption": in_img["caption"],
-                "anchor_text": in_img["anchor_text"],
-                "section": in_img["section"]
-            })
+            uploaded_inline.append(
+                {
+                    "cloud_url": cloud_url,
+                    "caption": in_img["caption"],
+                    "anchor_text": in_img["anchor_text"],
+                    "section": in_img["section"],
+                }
+            )
 
     # Chỉ thay thế danh sách ảnh cũ khi có ảnh mới hợp lệ (hoặc bài gốc thực sự không có ảnh)
     if uploaded_inline or not raw_inline_images:
         db.query(Media).filter_by(id_sukien=event_obj.id, loai_media="IMAGE").delete()
         for idx_up, up_item in enumerate(uploaded_inline):
-            db.add(Media(
-                id_sukien=event_obj.id,
-                loai_media="IMAGE",
-                url_link=up_item["cloud_url"],
-                tieu_de=up_item["caption"],
-                is_thumbnail=(idx_up == 0)
-            ))
+            db.add(
+                Media(
+                    id_sukien=event_obj.id,
+                    loai_media="IMAGE",
+                    url_link=up_item["cloud_url"],
+                    tieu_de=up_item["caption"],
+                    is_thumbnail=(idx_up == 0),
+                )
+            )
         event_obj.noi_dung_chi_tiet = inject_inline_images_into_detail(detail, uploaded_inline)
-    elif not existing_event:
+    elif not existing_event or "[[IMAGE:" not in (existing_event.noi_dung_chi_tiet or ""):
         event_obj.noi_dung_chi_tiet = detail
 
     title_to_event_obj[actual_title] = event_obj
     event_links_map[event_obj.id] = wiki_data["links"]
     db.commit()
 
+
 def run_full_crawler():
     db = SessionLocal()
     try:
-        eras = db.query(GiaiDoanLichSu).all()
+        eras = (
+            db.query(GiaiDoanLichSu)
+            .order_by(GiaiDoanLichSu.nam_bat_dau.asc(), GiaiDoanLichSu.id.asc())
+            .all()
+        )
 
         title_to_event_obj = {}
         event_links_map = {}
@@ -452,14 +669,19 @@ def run_full_crawler():
             try:
                 wiki_data = fetch_wiki_article_rich(w_title)
                 if wiki_data and wiki_data["raw_text"]:
-                    y, m, d = auto_detect_date(wiki_data["title"], wiki_data["raw_text"], wiki_data["infobox_date_text"])
+                    _, m, d = auto_detect_date(wiki_data["title"], wiki_data["raw_text"], wiki_data["infobox_date_text"])
                     final_m = item["thang"] if item["thang"] is not None else m
                     final_d = item["ngay"] if item["ngay"] is not None else d
 
                     upsert_event_and_media(
-                        db, eras, wiki_data,
-                        item["nam"], final_m, final_d,
-                        title_to_event_obj, event_links_map
+                        db,
+                        eras,
+                        wiki_data,
+                        item["nam"],
+                        final_m,
+                        final_d,
+                        title_to_event_obj,
+                        event_links_map,
                     )
                     processed_titles.add(w_title)
                     processed_titles.add(wiki_data["title"])
@@ -493,13 +715,18 @@ def run_full_crawler():
                     continue
 
                 year, month, day = auto_detect_date(actual_title, wiki_data["raw_text"], wiki_data["infobox_date_text"])
-                if year is None:
+                if year is None or is_offtopic_contemporary_title(actual_title, year):
                     continue
 
                 upsert_event_and_media(
-                    db, eras, wiki_data,
-                    year, month, day,
-                    title_to_event_obj, event_links_map
+                    db,
+                    eras,
+                    wiki_data,
+                    year,
+                    month,
+                    day,
+                    title_to_event_obj,
+                    event_links_map,
                 )
                 processed_titles.add(t)
                 processed_titles.add(actual_title)
@@ -508,9 +735,15 @@ def run_full_crawler():
                 db.rollback()
                 print(f"\n Lỗi tại sự kiện nhánh '{t}': {e}")
 
-        # BƯỚC 3: Nối mạng lưới Nhân - Quả
+        # BƯỚC 3: Nối mạng lưới Nhân - Quả (ghép cả các sự kiện đã tồn tại trong DB từ đợt chạy trước)
         sys.stdout.write("\r [Bước 3/3 - Liên kết] Đang ghép nối quan hệ Nhân - Quả...                           ")
         sys.stdout.flush()
+        all_db_events = {
+            ev.ten_sukien: ev
+            for ev in db.query(SuKien.id, SuKien.ten_sukien, SuKien.nam_dien_ra).all()
+        }
+        all_db_events.update(title_to_event_obj)
+
         existing_links_set = {
             (r.id_sukien_goc, r.id_sukien_lien_quan)
             for r in db.query(LienKetSuKien.id_sukien_goc, LienKetSuKien.id_sukien_lien_quan).all()
@@ -519,25 +752,27 @@ def run_full_crawler():
         new_links_batch = []
         for source_event in list(title_to_event_obj.values()):
             for target_title in event_links_map.get(source_event.id, []):
-                target_event = title_to_event_obj.get(target_title)
+                target_event = all_db_events.get(target_title)
                 if not target_event or source_event.id == target_event.id:
                     continue
 
                 pair = (source_event.id, target_event.id)
                 if pair not in existing_links_set:
                     existing_links_set.add(pair)
-                    if source_event.nam_dien_ra < target_event.nam_dien_ra:
+                    if target_event.nam_dien_ra < source_event.nam_dien_ra:
                         loai = "TIEN_DE"
-                    elif source_event.nam_dien_ra > target_event.nam_dien_ra:
+                    elif target_event.nam_dien_ra > source_event.nam_dien_ra:
                         loai = "KET_QUA"
                     else:
                         loai = "DONG_THOI"
 
-                    new_links_batch.append(LienKetSuKien(
-                        id_sukien_goc=source_event.id,
-                        id_sukien_lien_quan=target_event.id,
-                        loai_lien_ket=loai
-                    ))
+                    new_links_batch.append(
+                        LienKetSuKien(
+                            id_sukien_goc=source_event.id,
+                            id_sukien_lien_quan=target_event.id,
+                            loai_lien_ket=loai,
+                        )
+                    )
 
         if new_links_batch:
             db.bulk_save_objects(new_links_batch)
@@ -550,6 +785,7 @@ def run_full_crawler():
         print(f"\n Lỗi dừng hệ thống: {e}")
     finally:
         db.close()
+
 
 if __name__ == "__main__":
     run_full_crawler()

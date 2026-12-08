@@ -1,12 +1,13 @@
 import argparse
-import sys
-import os
-import time
 import html
-import math
-import re
 import logging
+import math
+import os
+import re
+import sys
+import time
 from collections import Counter
+
 import requests
 from dotenv import load_dotenv
 
@@ -14,13 +15,12 @@ logging.basicConfig(level=logging.ERROR)
 logging.getLogger("sqlalchemy.engine").setLevel(logging.ERROR)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(BASE_DIR)
+if BASE_DIR not in sys.path:
+    sys.path.append(BASE_DIR)
 load_dotenv(dotenv_path=os.path.join(BASE_DIR, ".env"))
 
-from sqlalchemy.orm import sessionmaker
-from database_config import engine, GiaiDoanLichSu, SuKien, Media
-
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, expire_on_commit=False)
+from database_config import GiaiDoanLichSu, Media, SuKien
+from deps import SessionLocal
 
 YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY", "").strip()
 YT_SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
@@ -35,19 +35,25 @@ REPUTABLE_CHANNELS = [
     "báo nhân dân", "truyền hình nhân dân",
     "đài phát thanh - truyền hình hà nội", "hanoi tv", "hanoitv",
     "đài truyền hình tp.hồ chí minh", "htv", "htv9", "htv7",
-    
+
     # Nhóm Kênh biên khảo sa bàn, đồ họa & tư liệu lịch sử có thẩm định
     "việt sử toàn thư", "sử lược", "cdteam", "cdteam - sử lược",
     "đu đu đút", "ez sử", "dòng máu việt",
     "hùng ca sử việt", "bước chân lịch sử", "hồ sơ lịch sử",
     "bác cổ thông kim", "tóm tắt lịch sử", "sử ký việt",
-    "kho báu lịch sử", "sử thi việt nam", "kênh tư liệu lịch sử"
+    "kho báu lịch sử", "sử thi việt nam", "kênh tư liệu lịch sử",
+]
+
+# Khớp theo biên từ để tránh kênh lạ như "lovevtv" hoặc "revtv" khớp nhầm vào "vtv"
+_REPUTABLE_CHANNEL_PATTERNS = [
+    re.compile(rf"(?<!\w){re.escape(ch)}(?!\w)", flags=re.IGNORECASE)
+    for ch in REPUTABLE_CHANNELS
 ]
 
 # 2. BLACKLIST TỪ KHÓA LOẠI BỎ RÁC (Review phim, Spoil, Game, Parody, Shorts, BĐS/Đường phố)
 STRICT_BLACKLIST = [
     "review phim", "tóm tắt phim", "spoil phim", "giải mã phim", "hậu trường phim",
-    "phim chiếu rạp", "trailer", "teaser", "full movie", "tập 1", "tập 2", "tập cuối",
+    "phim chiếu rạp", "trailer", "teaser", "full movie",
     "phim truyện", "phim bộ", "trích đoạn phim", "hoạt hình chế",
     "reaction", "phản ứng", "nhạc chế", "rap về", "mv chính thức", "official mv",
     "gameplay", "mod game", "mô phỏng game", "total war", "hoi4",
@@ -60,8 +66,11 @@ STRICT_BLACKLIST = [
     "khách sạn", "homestay", "check in", "phố đi bộ",
     "bóng đá", "v-league", "u23", "highlights",
     "karaoke", "bolero", "remix", "cover", "livestream", "live stream",
-    "xổ số", "chứng khoán", "giá vàng"
+    "xổ số", "chứng khoán", "giá vàng",
 ]
+
+# Từ khóa phân tập: chỉ chặn nếu KHÔNG phải kênh uy tín và thiếu tín hiệu phim tài liệu/lịch sử
+EPISODE_NOISE_KEYWORDS = ("tập 1", "tập 2", "tập cuối")
 
 # Rác lịch sử nước ngoài (chỉ chặn khi không thuộc tên sự kiện/giai đoạn gốc)
 FOREIGN_HISTORY_BLACKLIST = [
@@ -73,17 +82,15 @@ FOREIGN_HISTORY_BLACKLIST = [
     "la mã", "hy lạp", "ai cập", "ba tư", "napoleon", "cách mạng pháp",
     "chiến tranh triều tiên", "lịch sử nhật bản", "samurai", "shogun",
     "lịch sử châu âu", "lịch sử nước mỹ", "nội chiến mỹ",
-    "nga - ukraine", "nga ukraine", "israel", "palestine"
+    "nga - ukraine", "nga ukraine", "israel", "palestine",
 ]
 
-# Từ cấu trúc chung không mang tính định danh duy nhất cho sự kiện
 GENERIC_PREFIX_STOPWORDS = {
     "trận", "chiến", "dịch", "tranh", "khởi", "nghĩa", "phong", "trào",
     "hội", "nghị", "hiệp", "định", "sự", "kiện", "cuộc", "thời", "kỳ",
-    "lần", "thứ", "năm", "của", "và", "các", "trong", "về"
+    "lần", "thứ", "năm", "của", "và", "các", "trong", "về",
 }
 
-# Tín hiệu ngữ cảnh lịch sử bắt buộc với kênh ngoài Whitelist
 HISTORY_CONTEXT_SIGNALS = [
     "lịch sử", "sử việt", "sử ký", "sử lược", "tư liệu", "phim tài liệu", "tài liệu",
     "khởi nghĩa", "chiến dịch", "trận đánh", "chiến tranh", "kháng chiến", "cách mạng",
@@ -91,7 +98,7 @@ HISTORY_CONTEXT_SIGNALS = [
     "vua ", "hoàng đế", "nhà vua", "đại việt", "đại cồ việt", "âu lạc", "văn lang",
     "bắc thuộc", "tây sơn", "phong kiến", "thuộc địa", "tcn", "trcn",
     "giải phóng", "độc lập", "hiệp định", "hội nghị", "di tích", "đền thờ", "thần tích", "cổ sử",
-    "chống pháp", "chống mỹ", "chống tống", "chống nguyên", "chống minh", "chống thanh", "chống hán"
+    "chống pháp", "chống mỹ", "chống tống", "chống nguyên", "chống minh", "chống thanh", "chống hán",
 ]
 
 STREET_NOISE_PREFIXES = (
@@ -105,10 +112,12 @@ _MONTH_WORD_TO_NUM = {
     "tháng mười": "tháng 10", "tháng mười một": "tháng 11", "tháng mười hai": "tháng 12",
 }
 
+
 def clean_event_keyword(title: str) -> str:
     clean = re.sub(r"\(.*?\)", "", title)
     clean = re.sub(r"\[.*?\]", "", clean)
     return clean.strip().lower()
+
 
 def _normalize_month_words(text: str) -> str:
     out = text.lower()
@@ -116,8 +125,10 @@ def _normalize_month_words(text: str) -> str:
         out = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", num, out)
     return out
 
+
 def _tokenize(text: str) -> list:
     return re.findall(r"[^\W_]+", _normalize_month_words(text), flags=re.UNICODE)
+
 
 def _contains_phrase(text: str, phrase_tokens: list) -> bool:
     if not phrase_tokens:
@@ -126,6 +137,11 @@ def _contains_phrase(text: str, phrase_tokens: list) -> bool:
     pattern = r"(?<!\w)" + r"[\s\-–—,:;|/]+".join(re.escape(t) for t in phrase_tokens) + r"(?!\w)"
     return re.search(pattern, norm_text) is not None
 
+
+def _is_reputable_channel(channel_lower: str) -> bool:
+    return any(pat.search(channel_lower) is not None for pat in _REPUTABLE_CHANNEL_PATTERNS)
+
+
 def evaluate_video_relevance(
     raw_title: str,
     channel_name: str,
@@ -133,10 +149,6 @@ def evaluate_video_relevance(
     event_year: int = None,
     era_name: str = None,
 ):
-    """
-    Đánh giá mức độ liên quan của video với sự kiện lịch sử Việt Nam.
-    Trả về tuple: (is_valid: bool, is_trusted: bool, reason: str)
-    """
     clean_title = html.unescape(raw_title or "").strip()
     title_lower = clean_title.lower()
     channel_lower = (channel_name or "").strip().lower()
@@ -145,10 +157,19 @@ def evaluate_video_relevance(
     if not clean_title:
         return False, False, "empty_title"
 
+    is_trusted = _is_reputable_channel(channel_lower)
+
     # Lớp 1A: Diệt từ khóa rác giải trí, game, BĐS, đường phố
     for bad in STRICT_BLACKLIST:
         if bad in combined_lower:
             return False, False, f"blacklist:{bad}"
+
+    # Phim nhiều tập chỉ bị loại nếu không phải kênh chính thống và không phải phim tài liệu/tư liệu
+    has_doc_signal = any(sig in combined_lower for sig in ("phim tài liệu", "tài liệu", "tư liệu", "lịch sử"))
+    if not is_trusted and not has_doc_signal:
+        for ep_kw in EPISODE_NOISE_KEYWORDS:
+            if ep_kw in title_lower:
+                return False, False, f"episode_noise:{ep_kw}"
 
     clean_event = clean_event_keyword(raw_event_title)
     event_context_lower = f"{raw_event_title or ''} {era_name or ''}".lower()
@@ -165,7 +186,7 @@ def evaluate_video_relevance(
     if not core_tokens:
         return False, False, "empty_event_tokens"
 
-    # Lớp 1C: Chặn địa danh đường/phố/quận trùng tên danh nhân (VD: "đường Tam Trinh", "phố Hai Bà Trưng")
+    # Lớp 1C: Chặn địa danh đường/phố/quận trùng tên danh nhân
     core_phrase_regex = r"[\s\-–—]+".join(re.escape(t) for t in core_tokens)
     for prefix in STREET_NOISE_PREFIXES:
         if prefix not in clean_event:
@@ -173,9 +194,7 @@ def evaluate_video_relevance(
                 return False, False, f"street_noise:{prefix}"
 
     title_tokens = set(_tokenize(title_lower))
-    is_trusted = any(rep_ch in channel_lower for rep_ch in REPUTABLE_CHANNELS)
 
-    # Kiểm tra tín hiệu lịch sử (dùng cho nguồn ngoài whitelist & lọc tin tức năm hiện đại)
     has_history_signal = any(sig in combined_lower for sig in HISTORY_CONTEXT_SIGNALS)
     has_exact_year = bool(
         event_year is not None
@@ -185,19 +204,17 @@ def evaluate_video_relevance(
     if has_exact_year:
         has_history_signal = True
 
-    # Lớp 2: Kiểm tra khớp từ định danh cốt lõi (không dùng substring lỏng lẻo)
+    # Lớp 2: Kiểm tra khớp từ định danh cốt lõi
     has_full_event_phrase = _contains_phrase(title_lower, all_event_tokens)
     has_core_phrase = _contains_phrase(title_lower, core_tokens)
     matched_core = sum(1 for t in core_tokens if t in title_tokens)
 
     if len(core_tokens) == 1:
-        # Tên chỉ còn 1 từ định danh (VD: "Hiệp định Paris 1973" -> ["paris"]): phải khớp cụm đầy đủ hoặc kèm năm/tiền tố gốc
         prefix_tokens = [t for t in all_event_tokens if t in GENERIC_PREFIX_STOPWORDS]
         core_match_ok = has_full_event_phrase or (
             matched_core == 1 and (has_exact_year or any(pt in title_tokens for pt in prefix_tokens))
         )
     elif len(core_tokens) == 2:
-        # Tên ngắn 2 từ định danh (VD: "Tam Trinh", "Bạch Đằng", "Đổi Mới"): bắt buộc khớp trọn vẹn cả 2 từ
         core_match_ok = has_core_phrase or (matched_core == 2 and ("–" in clean_event or "-" in clean_event))
     elif len(core_tokens) == 3:
         min_needed = 2 if is_trusted else 3
@@ -221,6 +238,7 @@ def evaluate_video_relevance(
 
     return True, is_trusted, "ok"
 
+
 def evaluate_video(item: dict, raw_event_title: str, event_year: int = None, era_name: str = None):
     raw_title = item["snippet"].get("title", "")
     clean_title = html.unescape(raw_title).strip()
@@ -243,8 +261,9 @@ def evaluate_video(item: dict, raw_event_title: str, event_year: int = None, era
     return {
         "url": f"https://www.youtube.com/watch?v={vid_id}",
         "title": clean_title,
-        "channel": channel_name
+        "channel": channel_name,
     }, is_trusted
+
 
 def search_youtube_videos(
     query: str,
@@ -266,12 +285,12 @@ def search_youtube_videos(
         "regionCode": "VN",
         "relevanceLanguage": "vi",
         "videoEmbeddable": "true",
-        "key": YOUTUBE_API_KEY
+        "key": YOUTUBE_API_KEY,
     }
 
     try:
         res = requests.get(YT_SEARCH_URL, params=params, timeout=12)
-        
+
         if res.status_code in (403, 429):
             try:
                 err_data = res.json().get("error", {})
@@ -307,7 +326,6 @@ def search_youtube_videos(
                     else:
                         standard_list.append(video_data)
 
-            # Ưu tiên gom video từ kênh uy tín trước
             selected = trusted_list[:max_results]
             if len(selected) < max_results:
                 needed = max_results - len(selected)
@@ -319,6 +337,7 @@ def search_youtube_videos(
         print(f"\n Lỗi kết nối mạng: {e}")
 
     return [], False
+
 
 def run_youtube_crawler(videos_per_event: int = 3):
     db = SessionLocal()
@@ -337,7 +356,8 @@ def run_youtube_crawler(videos_per_event: int = 3):
             return
 
         checked_event_ids = {
-            r.id_sukien for r in db.query(Media.id_sukien).filter(
+            r.id_sukien
+            for r in db.query(Media.id_sukien).filter(
                 Media.loai_media.in_(["YOUTUBE_VIDEO", "NO_VIDEO"])
             ).all()
         }
@@ -357,15 +377,20 @@ def run_youtube_crawler(videos_per_event: int = 3):
         print(f" Bắt đầu cào video YouTube cho {total_todo} sự kiện (Mục tiêu: {videos_per_event} video/sự kiện)...")
 
         for idx, ev in enumerate(events_to_process, 1):
-            sys.stdout.write(f"\r Đang lọc video: {idx}/{total_todo} | Đã thêm: {added_video_count} video | ID:{ev.id:04d} ({ev.ten_sukien[:22]:<22})")
+            sys.stdout.write(
+                f"\r Đang lọc video: {idx}/{total_todo} | Đã thêm: {added_video_count} video | ID:{ev.id:04d} ({ev.ten_sukien[:22]:<22})"
+            )
             sys.stdout.flush()
 
             clean_name = clean_event_keyword(ev.ten_sukien)
             era_name = era_map.get(ev.id_giai_doan)
-            year_str = f"năm {abs(ev.nam_dien_ra)} TCN" if (ev.nam_dien_ra and ev.nam_dien_ra < 0) else (f"năm {ev.nam_dien_ra}" if ev.nam_dien_ra else "")
+            year_str = (
+                f"năm {abs(ev.nam_dien_ra)} TCN"
+                if (ev.nam_dien_ra and ev.nam_dien_ra < 0)
+                else (f"năm {ev.nam_dien_ra}" if ev.nam_dien_ra else "")
+            )
             quoted_name = f'"{clean_name}"' if len(clean_name.split()) <= 3 else clean_name
 
-            # Cú pháp tìm kiếm tối ưu cho tư liệu lịch sử (khóa cụm tên ngắn trong ngoặc kép)
             search_query = f"Lịch sử Việt Nam {quoted_name} {year_str} tư liệu".strip()
 
             video_list, is_quota_exceeded = search_youtube_videos(
@@ -380,7 +405,6 @@ def run_youtube_crawler(videos_per_event: int = 3):
                 quota_ran_out = True
                 break
 
-            # Nếu truy vấn kèm chữ 'tư liệu' không có kết quả hợp chuẩn, thử lại 1 lần với cụm sự kiện + lịch sử Việt Nam
             if not video_list:
                 retry_query = f"{quoted_name} lịch sử Việt Nam".strip()
                 video_list, is_quota_exceeded = search_youtube_videos(
@@ -393,29 +417,33 @@ def run_youtube_crawler(videos_per_event: int = 3):
                 if is_quota_exceeded:
                     quota_ran_out = True
                     break
-                
+
             if video_list:
                 for v in video_list:
-                    db.add(Media(
-                        id_sukien=ev.id,
-                        loai_media="YOUTUBE_VIDEO",
-                        url_link=v["url"],
-                        tieu_de=v["title"],
-                        nguon_goc=v["channel"],
-                        is_thumbnail=False
-                    ))
+                    db.add(
+                        Media(
+                            id_sukien=ev.id,
+                            loai_media="YOUTUBE_VIDEO",
+                            url_link=v["url"],
+                            tieu_de=v["title"],
+                            nguon_goc=v["channel"],
+                            is_thumbnail=False,
+                        )
+                    )
                 db.commit()
                 added_video_count += len(video_list)
                 events_with_video_count += 1
             else:
-                db.add(Media(
-                    id_sukien=ev.id,
-                    loai_media="NO_VIDEO",
-                    url_link="NONE",
-                    tieu_de="Không tìm thấy video hợp chuẩn",
-                    nguon_goc="SYSTEM",
-                    is_thumbnail=False
-                ))
+                db.add(
+                    Media(
+                        id_sukien=ev.id,
+                        loai_media="NO_VIDEO",
+                        url_link="NONE",
+                        tieu_de="Không tìm thấy video hợp chuẩn",
+                        nguon_goc="SYSTEM",
+                        is_thumbnail=False,
+                    )
+                )
                 db.commit()
                 no_video_count += 1
 
@@ -437,12 +465,8 @@ def run_youtube_crawler(videos_per_event: int = 3):
     finally:
         db.close()
 
+
 def clean_irrelevant_videos(apply: bool = False, sample_limit: int = 40, event_id: int = None) -> int:
-    """
-    Quét toàn bộ bản ghi YOUTUBE_VIDEO trong bảng media (0 tốn quota API).
-    - apply=False (--clean-dry-run): chỉ in báo cáo các video lệch chủ đề.
-    - apply=True (--clean / --clean-only): xóa các video lệch chủ đề khỏi bảng media.
-    """
     db = SessionLocal()
     try:
         query = (
@@ -517,6 +541,7 @@ def clean_irrelevant_videos(apply: bool = False, sample_limit: int = 40, event_i
         raise
     finally:
         db.close()
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Cào và lọc video tư liệu YouTube lịch sử Việt Nam")

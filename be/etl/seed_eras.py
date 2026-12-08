@@ -2,12 +2,12 @@ import sys
 import os
 
 # Thêm đường dẫn thư mục gốc (be/) vào sys.path để import được database_config.py
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.append(BASE_DIR)
 
-from sqlalchemy.orm import sessionmaker
-from database_config import engine, GiaiDoanLichSu
-
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+from database_config import GiaiDoanLichSu
+from deps import SessionLocal
 
 DANH_SACH_GIAI_DOAN = [
     # I. CỔ ĐẠI
