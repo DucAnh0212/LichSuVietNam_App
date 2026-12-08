@@ -269,11 +269,14 @@ class ETLPipelineTests(unittest.TestCase):
             # 2: Thảm sát Đắk Sơn bị lưu sai năm 200 (gán sai giai đoạn Bắc thuộc)
             # 3: Bài thời sự đương đại 2025 lạc tông
             # 4: Chiến tranh Việt–Chiêm (1367–1396) lưu 1367 hợp lệ
+            # 5 & 6: 2 bài lịch sử bị lưu sai năm 2021/2025 -> phải sửa về năm gốc chứ KHÔNG xóa
             db.add_all([
                 SuKien(id=1, id_giai_doan=12, ten_sukien="Trận Đồ Bàn (1377)", nam_dien_ra=1376, thang_dien_ra=1, ngay_dien_ra=24),
                 SuKien(id=2, id_giai_doan=5, ten_sukien="Thảm sát Đắk Sơn", nam_dien_ra=200, noi_dung_tom_tat="Xảy ra ngày 5 tháng 12 năm 1967."),
                 SuKien(id=3, id_giai_doan=24, ten_sukien="Vương Đình Huệ từ chức", nam_dien_ra=2025),
                 SuKien(id=4, id_giai_doan=12, ten_sukien="Chiến tranh Việt–Chiêm (1367–1396)", nam_dien_ra=1367),
+                SuKien(id=5, id_giai_doan=24, ten_sukien="Bộ chỉ huy Quân sự Hàn Quốc tại Việt Nam", nam_dien_ra=2021),
+                SuKien(id=6, id_giai_doan=24, ten_sukien="Quần thể di tích Tây Sơn Thượng đạo", nam_dien_ra=2025),
             ])
             db.flush()
             # Liên kết 1 (1377) -> 4 (1367) cố tình lưu sai chiều thành KET_QUA
@@ -282,10 +285,10 @@ class ETLPipelineTests(unittest.TestCase):
 
             # Dry-run: báo cáo đầy đủ nhưng KHÔNG sửa DB
             dry_report = audit_and_clean_db(db, apply=False)
-            self.assertEqual(dry_report["date_fixes_count"], 2)
+            self.assertEqual(dry_report["date_fixes_count"], 4)
             self.assertEqual(dry_report["offtopic_deletes_count"], 1)
             self.assertEqual(dry_report["link_fixes_count"], 1)
-            self.assertEqual(db.query(SuKien).count(), 4)
+            self.assertEqual(db.query(SuKien).count(), 6)
             self.assertEqual(db.query(SuKien).filter_by(id=1).first().nam_dien_ra, 1376)
 
             # Apply + xuất backup JSON
@@ -298,7 +301,7 @@ class ETLPipelineTests(unittest.TestCase):
                     saved = json.load(fh)
                 self.assertEqual(saved["offtopic_deletes_count"], 1)
 
-            self.assertEqual(db.query(SuKien).count(), 3)
+            self.assertEqual(db.query(SuKien).count(), 5)
             self.assertIsNone(db.query(SuKien).filter_by(id=3).first())
 
             ev1 = db.query(SuKien).filter_by(id=1).first()
@@ -308,6 +311,11 @@ class ETLPipelineTests(unittest.TestCase):
             self.assertEqual((ev2.nam_dien_ra, ev2.thang_dien_ra, ev2.ngay_dien_ra), (1967, 12, 5))
             era_my = db.query(GiaiDoanLichSu).filter_by(id=ev2.id_giai_doan).first()
             self.assertIn("chống Mỹ", era_my.ten_giai_doan)
+
+            ev5 = db.query(SuKien).filter_by(id=5).first()
+            self.assertEqual((ev5.nam_dien_ra, ev5.thang_dien_ra, ev5.ngay_dien_ra), (1965, 9, 25))
+            ev6 = db.query(SuKien).filter_by(id=6).first()
+            self.assertEqual(ev6.nam_dien_ra, 1771)
 
             lk = db.query(LienKetSuKien).filter_by(id_sukien_goc=1, id_sukien_lien_quan=4).first()
             self.assertEqual(lk.loai_lien_ket, normalize_link_direction(1377, 1367))

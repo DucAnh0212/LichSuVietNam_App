@@ -1,13 +1,3 @@
-"""Script rà soát và dọn sạch dữ liệu bảng su_kien + lien_ket_su_kien trên DB 1 (Core).
-
-Mặc định chạy ở chế độ --dry-run (chỉ đọc và in báo cáo, KHÔNG ghi vào DB).
-Khi chạy --apply, script tự động sao lưu JSON các bản ghi bị sửa/xóa vào be/etl/backups/ trước khi commit.
-
-Ví dụ:
-    be\\venv\\Scripts\\python.exe be\\etl\\audit_clean_events.py --dry-run
-    be\\venv\\Scripts\\python.exe be\\etl\\audit_clean_events.py --apply
-"""
-
 import argparse
 import json
 import os
@@ -19,9 +9,10 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from sqlalchemy import create_engine, tuple_
 from sqlalchemy.orm import Session, sessionmaker
 
-from database_config import GiaiDoanLichSu, LienKetSuKien, Media, SuKien, TienTrinhDoc, engine
+from database_config import DATABASE_URL, GiaiDoanLichSu, LienKetSuKien, Media, SuKien, TienTrinhDoc
 from etl.crawl_wiki import (
     extract_title_year_constraint,
     find_era_id,
@@ -32,11 +23,12 @@ from etl.data_cleaner import parse_historical_date
 # Danh sách chuẩn hóa đích danh cho các sự kiện nổi tiếng bị parser cũ bắt sai năm (khóa viết thường)
 CURATED_EVENT_DATE_FIXES: dict[str, tuple[int, Optional[int], Optional[int]]] = {
     "thảm sát đắk sơn": (1967, 12, 5),
+    "bộ chỉ huy quân sự hàn quốc tại việt nam": (1965, 9, 25),
+    "quần thể di tích tây sơn thượng đạo": (1771, None, None),
 }
 
 
 def normalize_link_direction(src_year: int, dst_year: int) -> str:
-    """Chuẩn hóa loại liên kết nhân-quả tất định theo thứ tự mốc năm."""
     if dst_year < src_year:
         return "TIEN_DE"
     if dst_year > src_year:
@@ -51,7 +43,6 @@ def detect_event_date_fix(
     current_day: Optional[int],
     summary: Optional[str] = None,
 ) -> Optional[dict]:
-    """Phát hiện bản ghi su_kien bị lệch năm so với tiêu đề (YYYY), danh sách chuẩn hóa hoặc đoạn tóm tắt."""
     clean_title = (title or "").strip()
     lowered = clean_title.lower()
 
@@ -105,17 +96,30 @@ def audit_and_clean_db(
     apply: bool = False,
     backup_path: Optional[str] = None,
 ) -> dict:
-    """Rà soát (và tùy chọn áp dụng) sửa năm lệch, xóa bài thời sự lạc tông, cập nhật giai đoạn và chiều liên kết."""
     eras = (
         db.query(GiaiDoanLichSu)
         .order_by(GiaiDoanLichSu.nam_bat_dau.asc(), GiaiDoanLichSu.id.asc())
         .all()
     )
-    events = db.query(SuKien).order_by(SuKien.id.asc()).all()
+    # Chỉ đọc đúng 7 cột gọn nhẹ (không tải noi_dung_chi_tiet và không tạo ORM object thừa)
+    events = (
+        db.query(
+            SuKien.id,
+            SuKien.id_giai_doan,
+            SuKien.ten_sukien,
+            SuKien.nam_dien_ra,
+            SuKien.thang_dien_ra,
+            SuKien.ngay_dien_ra,
+            SuKien.noi_dung_tom_tat,
+        )
+        .order_by(SuKien.id.asc())
+        .all()
+    )
 
     delete_candidates: list[dict] = []
     date_fixes: list[dict] = []
     era_fixes: list[dict] = []
+    event_updates: list[dict] = []
     deleted_ids: set[int] = set()
     effective_years: dict[int, int] = {}
 
@@ -148,6 +152,7 @@ def audit_and_clean_db(
             continue
 
         effective_years[ev.id] = eff_y
+        row_patch: dict = {"id": ev.id}
         if fix:
             date_fixes.append(
                 {
@@ -166,10 +171,9 @@ def audit_and_clean_db(
                     "reason": fix["reason"],
                 }
             )
-            if apply:
-                ev.nam_dien_ra = eff_y
-                ev.thang_dien_ra = eff_m
-                ev.ngay_dien_ra = eff_d
+            row_patch["nam_dien_ra"] = eff_y
+            row_patch["thang_dien_ra"] = eff_m
+            row_patch["ngay_dien_ra"] = eff_d
 
         if eras:
             expected_era_id = find_era_id(eff_y, eras, month=eff_m, day=eff_d)
@@ -183,30 +187,41 @@ def audit_and_clean_db(
                         "new_era_id": expected_era_id,
                     }
                 )
-                if apply:
-                    ev.id_giai_doan = expected_era_id
+                row_patch["id_giai_doan"] = expected_era_id
 
-    links = db.query(LienKetSuKien).all()
+        if len(row_patch) > 1:
+            event_updates.append(row_patch)
+
+    # Đọc lien_ket_su_kien dạng tuple nhẹ thay vì nạp hàng chục nghìn ORM object
+    links = db.query(
+        LienKetSuKien.id_sukien_goc,
+        LienKetSuKien.id_sukien_lien_quan,
+        LienKetSuKien.loai_lien_ket,
+    ).all()
     link_fixes: list[dict] = []
-    for lk in links:
-        if lk.id_sukien_goc in deleted_ids or lk.id_sukien_lien_quan in deleted_ids:
+    link_pairs_by_type: dict[str, list[tuple[int, int]]] = {
+        "TIEN_DE": [],
+        "KET_QUA": [],
+        "DONG_THOI": [],
+    }
+    for src_id, dst_id, old_type in links:
+        if src_id in deleted_ids or dst_id in deleted_ids:
             continue
-        src_y = effective_years.get(lk.id_sukien_goc)
-        dst_y = effective_years.get(lk.id_sukien_lien_quan)
+        src_y = effective_years.get(src_id)
+        dst_y = effective_years.get(dst_id)
         if src_y is None or dst_y is None:
             continue
         expected_type = normalize_link_direction(src_y, dst_y)
-        if lk.loai_lien_ket != expected_type:
+        if old_type != expected_type:
             link_fixes.append(
                 {
-                    "id_sukien_goc": lk.id_sukien_goc,
-                    "id_sukien_lien_quan": lk.id_sukien_lien_quan,
-                    "old_type": lk.loai_lien_ket,
+                    "id_sukien_goc": src_id,
+                    "id_sukien_lien_quan": dst_id,
+                    "old_type": old_type,
                     "new_type": expected_type,
                 }
             )
-            if apply:
-                lk.loai_lien_ket = expected_type
+            link_pairs_by_type[expected_type].append((src_id, dst_id))
 
     report = {
         "mode": "apply" if apply else "dry_run",
@@ -228,6 +243,19 @@ def audit_and_clean_db(
             with open(backup_path, "w", encoding="utf-8") as fh:
                 json.dump(report, fh, ensure_ascii=False, indent=2)
 
+        if event_updates:
+            db.bulk_update_mappings(SuKien, event_updates)
+
+        # Cập nhật liên kết theo lô 500 cặp/lệnh (giảm hàng nghìn round-trip xuống ~20 lệnh qua mạng WAN)
+        pair_key = tuple_(LienKetSuKien.id_sukien_goc, LienKetSuKien.id_sukien_lien_quan)
+        for target_type, pairs in link_pairs_by_type.items():
+            for i in range(0, len(pairs), 500):
+                batch = pairs[i : i + 500]
+                db.query(LienKetSuKien).filter(pair_key.in_(batch)).update(
+                    {LienKetSuKien.loai_lien_ket: target_type},
+                    synchronize_session=False,
+                )
+
         if deleted_ids:
             db.query(LienKetSuKien).filter(
                 (LienKetSuKien.id_sukien_goc.in_(deleted_ids))
@@ -243,6 +271,12 @@ def audit_and_clean_db(
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
     parser = argparse.ArgumentParser(description="Rà soát & chuẩn hóa năm, thời kỳ, bài lạc tông và liên kết trên DB 1.")
     parser.add_argument(
         "--apply",
@@ -254,6 +288,11 @@ def main() -> None:
         action="store_true",
         help="Chỉ rà soát và in báo cáo (mặc định).",
     )
+    parser.add_argument(
+        "--show-all",
+        action="store_true",
+        help="In toàn bộ danh sách chi tiết thay vì cắt gọn 50 dòng đầu.",
+    )
     args = parser.parse_args()
     do_apply = bool(args.apply and not args.dry_run)
 
@@ -262,30 +301,50 @@ def main() -> None:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         backup_file = os.path.join(BASE_DIR, "etl", "backups", f"audit_backup_{stamp}.json")
 
-    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    mode_label = "APPLY" if do_apply else "DRY-RUN"
+    print(f"[{mode_label}] Đang kết nối DB 1 và rà soát su_kien + lien_ket_su_kien...", flush=True)
+
+    connect_args = {"connect_timeout": 15} if DATABASE_URL.startswith("postgresql") else {}
+    cli_engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=connect_args)
+    SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=cli_engine)
     db = SessionLocal()
     try:
         report = audit_and_clean_db(db, apply=do_apply, backup_path=backup_file)
-        print(f"=== AUDIT DB 1 ({report['mode'].upper()}) ===")
-        print(f"Tổng sự kiện đã rà: {report['checked_events']} | Tổng liên kết: {report['checked_links']}")
+        print(f"=== AUDIT DB 1 ({report['mode'].upper()}) ===", flush=True)
+        print(f"Tổng sự kiện đã rà: {report['checked_events']} | Tổng liên kết: {report['checked_links']}", flush=True)
         print(
             f"Sửa năm: {report['date_fixes_count']} | Cập nhật giai đoạn: {report['era_fixes_count']} | "
-            f"Bài thời sự lạc tông: {report['offtopic_deletes_count']} | Chuẩn hóa chiều liên kết: {report['link_fixes_count']}"
+            f"Bài thời sự lạc tông: {report['offtopic_deletes_count']} | Chuẩn hóa chiều liên kết: {report['link_fixes_count']}",
+            flush=True,
         )
-        for item in report["date_fixes"][:25]:
+        cap = None if args.show_all else 50
+        for item in report["date_fixes"][:cap]:
             print(
                 f"  [DATE] #{item['id']} {item['ten_sukien']}: "
-                f"{item['old']['nam_dien_ra']} -> {item['new']['nam_dien_ra']} ({item['reason']})"
+                f"{item['old']['nam_dien_ra']} -> {item['new']['nam_dien_ra']} ({item['reason']})",
+                flush=True,
             )
-        for item in report["offtopic_deletes"][:25]:
-            print(f"  [DELETE] #{item['id']} ({item['nam_dien_ra']}) {item['ten_sukien']} [{item['reason']}]")
+        for item in report["era_fixes"][:cap]:
+            print(
+                f"  [ERA] #{item['id']} ({item['nam_dien_ra']}) {item['ten_sukien']}: "
+                f"era {item['old_era_id']} -> {item['new_era_id']}",
+                flush=True,
+            )
+        for item in report["offtopic_deletes"][:cap]:
+            print(f"  [DELETE] #{item['id']} ({item['nam_dien_ra']}) {item['ten_sukien']} [{item['reason']}]", flush=True)
+        if not args.show_all and (
+            len(report["date_fixes"]) > 50 or len(report["era_fixes"]) > 50 or len(report["offtopic_deletes"]) > 50
+        ):
+            print("  (Chạy thêm --show-all để xem toàn bộ danh sách)", flush=True)
         if backup_file:
-            print(f"Đã lưu báo cáo sao lưu tại: {backup_file}")
-    except Exception:
+            print(f"Đã lưu báo cáo sao lưu tại: {backup_file}", flush=True)
+    except Exception as exc:
         db.rollback()
+        print(f"[LỖI] Không thể hoàn tất audit DB 1: {exc}", file=sys.stderr, flush=True)
         raise
     finally:
         db.close()
+        cli_engine.dispose()
 
 
 if __name__ == "__main__":
