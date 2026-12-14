@@ -1,4 +1,7 @@
+import glob
+import json
 import os
+import re
 import sys
 from typing import Dict, Iterable, List, Optional, Tuple
 
@@ -18,17 +21,6 @@ from database_config import (
 # Mỗi mục gồm: câu hỏi, 4 đáp án, đáp án đúng, giải thích, cùng từ khóa/năm để tự động ánh xạ sang su_kien.id
 SEED_EVENT_QUIZ_ITEMS: List[dict] = [
     {
-        "event_year": -257,
-        "keywords": ["Âu Lạc", "An Dương Vương", "Cổ Loa"],
-        "cau_hoi": "Kinh đô của nước Âu Lạc dưới thời An Dương Vương được xây dựng tại đâu?",
-        "dap_an_a": "Phong Châu (Phú Thọ)",
-        "dap_an_b": "Cổ Loa (Đông Anh, Hà Nội)",
-        "dap_an_c": "Hoa Lư (Ninh Bình)",
-        "dap_an_d": "Mê Linh (Hà Nội)",
-        "dap_an_dung": "B",
-        "giai_thich": "An Dương Vương chọn vùng Cổ Loa làm kinh đô và cho xây dựng tòa thành xoáy ốc kiên cố.",
-    },
-    {
         "event_year": 40,
         "keywords": ["Hai Bà Trưng", "Trưng Trắc"],
         "cau_hoi": "Cuộc khởi nghĩa Hai Bà Trưng năm 40 nổ ra nhằm chống lại ách đô hộ của triều đại nào?",
@@ -40,8 +32,8 @@ SEED_EVENT_QUIZ_ITEMS: List[dict] = [
         "giai_thich": "Năm 40, Trưng Trắc và Trưng Nhị phất cờ khởi nghĩa ở Hát Môn, đánh đuổi Thái thú Tô Định của nhà Đông Hán.",
     },
     {
-        "event_year": 544,
-        "keywords": ["Vạn Xuân", "Lý Bí", "Lý Nam Đế"],
+        "event_year": 545,
+        "keywords": ["Tiền Lý", "Vạn Xuân", "Lý Bí"],
         "cau_hoi": "Sau khi đánh đuổi quân Lương năm 544, Lý Bí lên ngôi và đặt quốc hiệu là gì?",
         "dap_an_a": "Đại Cồ Việt",
         "dap_an_b": "Đại Việt",
@@ -402,14 +394,19 @@ def _resolve_event_id(
     event_year: Optional[int],
     keywords: Iterable[str],
     cache: Dict[Tuple[Optional[int], Tuple[str, ...]], Optional[int]],
+    explicit_event_id: Optional[int] = None,
 ) -> Optional[int]:
+    if explicit_event_id is not None:
+        exists = main_db.query(SuKien.id).filter(SuKien.id == explicit_event_id).first()
+        return exists[0] if exists else None
+
     kw_tuple = tuple(keywords)
     cache_key = (event_year, kw_tuple)
     if cache_key in cache:
         return cache[cache_key]
 
     matched_id: Optional[int] = None
-    # Ưu tiên tìm khớp năm và từ khóa trong tên sự kiện
+    # Ưu tiên tìm khớp năm và từ khóa ranh giới từ trong tên sự kiện
     if event_year is not None:
         year_candidates = (
             main_db.query(SuKien.id, SuKien.ten_sukien)
@@ -419,27 +416,51 @@ def _resolve_event_id(
         )
         for ev_id, title in year_candidates:
             lower_title = (title or "").lower()
-            if any(kw.lower() in lower_title for kw in kw_tuple):
+            if any(re.search(rf"\b{re.escape(kw.lower())}\b", lower_title) for kw in kw_tuple):
                 matched_id = ev_id
                 break
         if matched_id is None and year_candidates:
             matched_id = year_candidates[0][0]
 
-    # Dự phòng: tìm theo từ khóa trên toàn bảng su_kien
+    # Dự phòng: chỉ khớp theo từ khóa có ranh giới từ và cùng khoảng thời gian (±25 năm nếu có event_year)
     if matched_id is None:
         for kw in kw_tuple:
-            row = (
-                main_db.query(SuKien.id)
-                .filter(SuKien.ten_sukien.ilike(f"%{kw}%"))
-                .order_by(SuKien.id.asc())
-                .first()
+            q = main_db.query(SuKien.id, SuKien.nam_dien_ra, SuKien.ten_sukien).filter(
+                SuKien.ten_sukien.ilike(f"%{kw}%")
             )
-            if row:
-                matched_id = row[0]
+            if event_year is not None:
+                q = q.filter(
+                    SuKien.nam_dien_ra >= event_year - 25,
+                    SuKien.nam_dien_ra <= event_year + 25,
+                )
+            for ev_id, _, title in q.order_by(SuKien.id.asc()).all():
+                if re.search(rf"\b{re.escape(kw.lower())}\b", (title or "").lower()):
+                    matched_id = ev_id
+                    break
+            if matched_id is not None:
                 break
 
     cache[cache_key] = matched_id
     return matched_id
+
+
+def _load_batch_items() -> List[dict]:
+    data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+    if not os.path.isdir(data_dir):
+        return []
+    batch_paths = sorted(
+        set(
+            glob.glob(os.path.join(data_dir, "batch*_event_quizzes.json"))
+            + glob.glob(os.path.join(data_dir, "batch_id_*.json"))
+        )
+    )
+    combined: List[dict] = []
+    for batch_path in batch_paths:
+        with open(batch_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            combined.extend(data)
+    return combined
 
 
 def _seed_question_table(
@@ -465,6 +486,7 @@ def _seed_question_table(
             item.get("event_year"),
             item.get("keywords", ()),
             cache,
+            explicit_event_id=item.get("id_sukien"),
         )
         if require_event_id and resolved_event_id is None:
             skipped += 1
@@ -490,11 +512,12 @@ def _seed_question_table(
 
 def seed_quiz_bank(main_db: Session, quiz_db: Session) -> dict:
     cache: Dict[Tuple[Optional[int], Tuple[str, ...]], Optional[int]] = {}
+    all_event_quiz_items = list(SEED_EVENT_QUIZ_ITEMS) + _load_batch_items()
     quiz_ins, quiz_skip = _seed_question_table(
         main_db,
         quiz_db,
         CauHoiQuiz,
-        SEED_EVENT_QUIZ_ITEMS,
+        all_event_quiz_items,
         require_event_id=True,
         cache=cache,
     )

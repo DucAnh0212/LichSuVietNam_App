@@ -4,6 +4,7 @@ import re
 import threading
 import time
 from collections import deque
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import HTTPException, Request, status
@@ -21,9 +22,29 @@ from database_config import (
 
 logger = logging.getLogger(__name__)
 
-# Giới hạn số nguyên 32-bit (INT4) của PostgreSQL để tránh DataError 500
+# Giới hạn số nguyên 32-bit (INT4) và 64-bit (BIGINT) của PostgreSQL để tránh DataError 500
 PG_INT_MIN = -2_147_483_648
 PG_INT_MAX = 2_147_483_647
+PG_BIGINT_MAX = 9_223_372_036_854_775_807
+_VN_TZ = timezone(timedelta(hours=7))
+
+
+def format_relative_time_vi(dt: Optional[datetime]) -> Optional[str]:
+    """Định dạng thời gian thân thiện tiếng Việt (VD: Vừa xong, 5 phút trước, 14/12/2026 20:15)."""
+    if dt is None:
+        return None
+    aware_dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    now_utc = datetime.now(timezone.utc)
+    diff_sec = int((now_utc - aware_dt).total_seconds())
+    if diff_sec < 60:
+        return "Vừa xong"
+    if diff_sec < 3600:
+        return f"{diff_sec // 60} phút trước"
+    if diff_sec < 86400:
+        return f"{diff_sec // 3600} giờ trước"
+    if diff_sec < 7 * 86400:
+        return f"{diff_sec // 86400} ngày trước"
+    return aware_dt.astimezone(_VN_TZ).strftime("%d/%m/%Y %H:%M")
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 QuizSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=quiz_engine)
