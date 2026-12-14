@@ -212,6 +212,14 @@ class BinhLuan(Base):
     id = Column(BIGINT_PK, primary_key=True, autoincrement=True)
     id_sukien = Column(Integer, nullable=False, index=True)  # Tham chiếu su_kien.id ở DB Đức Anh
     id_user = Column(Uuid(as_uuid=True), nullable=False, index=True)  # Tham chiếu users.id ở DB Đức Anh
+    parent_id = Column(
+        BIGINT_PK,
+        ForeignKey("binh_luan.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )  # NULL = bình luận gốc; != NULL = reply gom về bình luận gốc cấp 1
+    reply_to_user_id = Column(Uuid(as_uuid=True), nullable=True)
+    reply_to_name = Column(String(100), nullable=True)
     ten_hien_thi = Column(String(100), nullable=True)
     noi_dung = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
@@ -219,6 +227,56 @@ class BinhLuan(Base):
 
     __table_args__ = (
         Index("ix_binh_luan_sukien_created", "id_sukien", "created_at"),
+        Index("ix_binh_luan_parent_created", "parent_id", "created_at", "id"),
+    )
+
+
+class ThongBao(Base):
+    __tablename__ = "thong_bao"
+    id = Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    id_user_nhan = Column(Uuid(as_uuid=True), nullable=False, index=True)
+    id_user_gui = Column(Uuid(as_uuid=True), nullable=False)
+    ten_nguoi_gui = Column(String(100), nullable=False)
+    loai = Column(String(30), nullable=False, default="COMMENT_REPLY")
+    id_sukien = Column(Integer, nullable=False, index=True)
+    id_binh_luan_goc = Column(
+        BIGINT_PK,
+        ForeignKey("binh_luan.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    id_binh_luan_reply = Column(
+        BIGINT_PK,
+        ForeignKey("binh_luan.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    noi_dung_binh_luan = Column(Text, nullable=False)
+    da_doc = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    __table_args__ = (
+        Index("ix_thong_bao_user_created", "id_user_nhan", "created_at", "id"),
+        Index("ix_thong_bao_user_unread", "id_user_nhan", "da_doc"),
+    )
+
+
+class TienTrinhQuiz(Base):
+    __tablename__ = "tien_trinh_quiz"
+    id = Column(BIGINT_PK, primary_key=True, autoincrement=True)
+    id_user = Column(Uuid(as_uuid=True), nullable=False, index=True)
+    loai_quiz = Column(String(30), nullable=False, default="EVENT_QUIZ")  # 'EVENT_QUIZ' | 'ON_TAP'
+    scope_key = Column(String(100), nullable=False)
+    id_sukien = Column(Integer, nullable=True, index=True)
+    era_id = Column(Integer, nullable=True)
+    current_index = Column(Integer, nullable=False, default=0)
+    tong_so_cau = Column(Integer, nullable=False, default=0)
+    question_ids_json = Column(Text, nullable=False, default="[]")
+    answers_json = Column(Text, nullable=False, default="{}")
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("id_user", "loai_quiz", "scope_key", name="uq_tien_trinh_quiz_user_scope"),
+        Index("ix_tien_trinh_quiz_user_updated", "id_user", "updated_at"),
     )
 
 
@@ -261,6 +319,8 @@ TUNG_TABLES = [
     CauHoiOnTap.__table__,
     KetQuaQuiz.__table__,
     BinhLuan.__table__,
+    ThongBao.__table__,
+    TienTrinhQuiz.__table__,
     DanhSachYeuThich.__table__,
 ]
 
@@ -274,11 +334,36 @@ CORE_INDEX_SQL = [
     "CREATE INDEX IF NOT EXISTS ix_tien_trinh_user_last_read ON tien_trinh_doc (id_user, last_read_at)",
 ]
 
+TUNG_MIGRATION_SQL = [
+    "ALTER TABLE binh_luan ADD COLUMN IF NOT EXISTS parent_id BIGINT REFERENCES binh_luan(id) ON DELETE CASCADE",
+    "ALTER TABLE binh_luan ADD COLUMN IF NOT EXISTS reply_to_user_id UUID",
+    "ALTER TABLE binh_luan ADD COLUMN IF NOT EXISTS reply_to_name VARCHAR(100)",
+]
+
 TUNG_INDEX_SQL = [
     "CREATE INDEX IF NOT EXISTS ix_ket_qua_quiz_user_completed ON ket_qua_quiz (id_user, completed_at)",
     "CREATE INDEX IF NOT EXISTS ix_binh_luan_sukien_created ON binh_luan (id_sukien, created_at)",
+    "CREATE INDEX IF NOT EXISTS ix_binh_luan_parent_created ON binh_luan (parent_id, created_at, id)",
+    "CREATE INDEX IF NOT EXISTS ix_thong_bao_user_created ON thong_bao (id_user_nhan, created_at, id)",
+    "CREATE INDEX IF NOT EXISTS ix_thong_bao_user_unread ON thong_bao (id_user_nhan, da_doc)",
+    "CREATE INDEX IF NOT EXISTS ix_tien_trinh_quiz_user_updated ON tien_trinh_quiz (id_user, updated_at)",
     "CREATE INDEX IF NOT EXISTS ix_yeu_thich_user_created ON danh_sach_yeu_thich (id_user, created_at)",
 ]
+
+
+def ensure_tung_schema(quiz_db_engine=quiz_engine) -> None:
+    """Đảm bảo các bảng mới và cột reply bình luận tồn tại trên DB 2 (idempotent)."""
+    Base.metadata.create_all(
+        bind=quiz_db_engine,
+        tables=[ThongBao.__table__, TienTrinhQuiz.__table__, DanhSachYeuThich.__table__],
+        checkfirst=True,
+    )
+    with quiz_db_engine.begin() as conn:
+        if quiz_db_engine.dialect.name == "postgresql":
+            for ddl in TUNG_MIGRATION_SQL:
+                conn.execute(text(ddl))
+        for ddl in TUNG_INDEX_SQL:
+            conn.execute(text(ddl))
 
 
 def ensure_indexes(core_db_engine=engine, quiz_db_engine=quiz_engine) -> None:
@@ -286,6 +371,9 @@ def ensure_indexes(core_db_engine=engine, quiz_db_engine=quiz_engine) -> None:
         for ddl in CORE_INDEX_SQL:
             conn.execute(text(ddl))
     with quiz_db_engine.begin() as conn:
+        if quiz_db_engine.dialect.name == "postgresql":
+            for ddl in TUNG_MIGRATION_SQL:
+                conn.execute(text(ddl))
         for ddl in TUNG_INDEX_SQL:
             conn.execute(text(ddl))
 

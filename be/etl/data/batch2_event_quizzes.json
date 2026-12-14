@@ -1,0 +1,1502 @@
+[
+  {
+    "id_sukien": 10,
+    "cau_hoi": "Hội nghị Bình Than diễn ra vào thời gian nào và do vị vua nào triệu tập?",
+    "dap_an_a": "Năm 1258, do vua Trần Thái Tông triệu tập",
+    "dap_an_b": "Năm 1288, do Trần Hưng Đạo triệu tập",
+    "dap_an_c": "Năm 1284, do Thượng hoàng Trần Thánh Tông triệu tập",
+    "dap_an_d": "Tháng 10 năm 1282, do vua Trần Nhân Tông triệu tập",
+    "dap_an_dung": "D",
+    "giai_thich": "Mùa đông tháng 10 năm 1282, vua Trần Nhân Tông triệu tập Hội nghị Bình Than để bàn kế hoạch chống quân Nguyên lần thứ hai."
+  },
+  {
+    "id_sukien": 10,
+    "cau_hoi": "Thành phần tham dự chính trong Hội nghị Bình Than năm 1282 gồm những ai?",
+    "dap_an_a": "Sứ thần nhà Nguyên sang đàm phán hòa bình",
+    "dap_an_b": "Các phụ lão, bô lão đại diện nhân dân các địa phương",
+    "dap_an_c": "Các tăng lữ và thương nhân nước ngoài",
+    "dap_an_d": "Các vương hầu và trăm quan nắm giữ trọng trách trong triều đình nhà Trần",
+    "dap_an_dung": "D",
+    "giai_thich": "Khác với Hội nghị Diên Hồng họp các bô lão, Hội nghị Bình Than là hội nghị quân sự cấp cao của vương hầu và bá quan."
+  },
+  {
+    "id_sukien": 10,
+    "cau_hoi": "Địa điểm tổ chức Hội nghị Bình Than nằm ở khu vực nào?",
+    "dap_an_a": "Điện Diên Hồng trong Hoàng thành Thăng Long",
+    "dap_an_b": "Vũng Trần Xá (Bình Than, vùng sông Lục Đầu – Hải Phòng/Hải Dương)",
+    "dap_an_c": "Động Hoa Lư (Ninh Bình)",
+    "dap_an_d": "Cửa biển Vân Đồn (Quảng Ninh)",
+    "dap_an_dung": "B",
+    "giai_thich": "Vua Trần ngự ra Bình Than đóng ở bến Trần Xá bên ngã ba sông Lục Đầu thuận tiện kiểm soát đường thủy tiến về Thăng Long."
+  },
+  {
+    "id_sukien": 10,
+    "cau_hoi": "Nội dung bàn bạc trọng tâm tại Hội nghị Bình Than năm 1282 là gì?",
+    "dap_an_a": "Quyết định cử sứ thần sang nộp cống để xin hòa",
+    "dap_an_b": "Bàn việc dời kinh đô từ Thăng Long về Nghệ An",
+    "dap_an_c": "Bàn kế sách công – thủ và phân công vương hầu đóng giữ các nơi hiểm yếu chống Nguyên",
+    "dap_an_d": "Ban hành bộ Quốc triều hình luật",
+    "dap_an_dung": "C",
+    "giai_thich": "Tại hội nghị, triều đình nhà Trần thống nhất phương án phòng ngự và chia nhau trấn giữ các cửa ải xung yếu."
+  },
+  {
+    "id_sukien": 10,
+    "cau_hoi": "Câu chuyện lịch sử cảm động nào về tuổi trẻ yêu nước thường được nhắc gắn liền với Hội nghị Bình Than năm 1282?",
+    "dap_an_a": "Hoài Văn hầu Trần Quốc Toản tuổi nhỏ không được dự họp đã bóp nát quả cam và về lập đội quân riêng mang cờ thêu sáu chữ vàng",
+    "dap_an_b": "Yết Kiêu lặn xuống sông đục thuyền giặc",
+    "dap_an_c": "Phạm Ngũ Lão ngồi đan sọt bên đường",
+    "dap_an_d": "Trần Bình Trọng khảng khái thà làm quỷ nước Nam",
+    "dap_an_dung": "A",
+    "giai_thich": "Trần Quốc Toản mới 16 tuổi vì hổ thẹn không được vào bàn việc nước đã bóp nát quả cam trong tay rồi chiêu mộ gia binh đánh giặc."
+  },
+  {
+    "id_sukien": 13,
+    "cau_hoi": "Cuộc chiến tranh Việt – Chiêm giai đoạn 1367–1396 diễn ra giữa Đại Việt thời hậu kỳ nhà Trần và vị vua kiệt xuất nào của Chiêm Thành?",
+    "dap_an_a": "Po Klong Garai",
+    "dap_an_b": "Chế Mân",
+    "dap_an_c": "Bàn La Trà Toàn",
+    "dap_an_d": "Chế Bồng Nga (Po Binasour)",
+    "dap_an_dung": "D",
+    "giai_thich": "Chế Bồng Nga lên ngôi năm 1360, củng cố lực lượng Chiêm Thành và nhiều lần đem quân bắc phạt Đại Việt."
+  },
+  {
+    "id_sukien": 13,
+    "cau_hoi": "Trong cuộc chiến tranh Việt – Chiêm (1367–1396), quân Chiêm Thành do Chế Bồng Nga chỉ huy đã từng gây tổn thất nặng nề nào cho kinh đô Đại Việt?",
+    "dap_an_a": "Phá hủy hoàn toàn thành Cổ Loa",
+    "dap_an_b": "Chiếm đóng Thăng Long suốt 50 năm",
+    "dap_an_c": "Nhiều lần tiến công ra tận kinh thành Thăng Long cướp phá rồi rút về",
+    "dap_an_d": "Ký hòa ước sáp nhập toàn bộ Bắc Bộ vào Chiêm Thành",
+    "dap_an_dung": "C",
+    "giai_thich": "Lợi dụng triều Trần suy yếu, Chế Bồng Nga đã ba lần tấn công ra Thăng Long (1371, 1377, 1378/1383), buộc vua Trần phải lánh nạn."
+  },
+  {
+    "id_sukien": 13,
+    "cau_hoi": "Vị vua nào của nhà Trần trực tiếp thân chinh đánh Chiêm Thành năm 1377 nhưng bị phục kích tử trận ở thành Đồ Bàn?",
+    "dap_an_a": "Trần Nghệ Tông",
+    "dap_an_b": "Trần Duệ Tông",
+    "dap_an_c": "Trần Nhân Tông",
+    "dap_an_d": "Trần Minh Tông",
+    "dap_an_dung": "B",
+    "giai_thich": "Năm 1377, vua Trần Duệ Tông mắc kế trá hàng của Chế Bồng Nga khi tiến đánh Đồ Bàn và tử trận."
+  },
+  {
+    "id_sukien": 13,
+    "cau_hoi": "Bước ngoặt giúp Đại Việt đẩy lùi quân Chiêm trong giai đoạn cuối chiến tranh (năm 1390) là sự kiện nào?",
+    "dap_an_a": "Tướng Trần Khát Chân dùng hỏa pháo bắn chết Chế Bồng Nga tại trận hải chiến sông Hải Triều",
+    "dap_an_b": "Hai nước ký Hiệp ước hòa bình 100 năm",
+    "dap_an_c": "Vua Lê Thánh Tông trực tiếp chỉ huy đánh Đồ Bàn",
+    "dap_an_d": "Hồ Quý Ly sang cầu viện nhà Minh đánh Chiêm Thành",
+    "dap_an_dung": "A",
+    "giai_thich": "Tháng 1 năm 1390, hàng tướng Chiêm chỉ điểm thuyền ngự, giúp Trần Khát Chân nã hỏa pháo giết chết Chế Bồng Nga, làm quân Chiêm tan vỡ."
+  },
+  {
+    "id_sukien": 13,
+    "cau_hoi": "Hệ quả lâu dài của cuộc chiến tranh Việt – Chiêm (1367–1396) đối với cục diện chính trị Đại Việt cuối thế kỷ XIV là gì?",
+    "dap_an_a": "Mở đầu thời kỳ Trịnh – Nguyễn phân tranh",
+    "dap_an_b": "Giúp nhà Trần bước vào thời kỳ cực thịnh mới kéo dài 200 năm",
+    "dap_an_c": "Làm kiệt quệ triều Trần và tạo điều kiện để Hồ Quý Ly nắm dần quyền lực, lập ra nhà Hồ năm 1400",
+    "dap_an_d": "Đưa đến cuộc dời đô từ Hoa Lư ra Thăng Long",
+    "dap_an_dung": "C",
+    "giai_thich": "Cuộc chiến kéo dài gần 30 năm khiến quốc lực và uy tín nhà Trần suy sụp, dẫn tới cuộc chuyển giao quyền lực sang Hồ Quý Ly."
+  },
+  {
+    "id_sukien": 15,
+    "cau_hoi": "Trận Tốt Động – Chúc Động diễn ra vào ngày tháng năm nào trong cuộc khởi nghĩa Lam Sơn?",
+    "dap_an_a": "Tháng 2 năm 1418",
+    "dap_an_b": "Từ ngày 5 đến ngày 7 tháng 11 năm 1426",
+    "dap_an_c": "Tháng 10 năm 1427",
+    "dap_an_d": "Tháng 12 năm 1427",
+    "dap_an_dung": "B",
+    "giai_thich": "Đầu tháng 11/1426, khi nghĩa quân Lam Sơn tiến ra Bắc bao vây Đông Quan, trận quyết chiến lớn đã diễn ra tại Tốt Động – Chúc Động."
+  },
+  {
+    "id_sukien": 15,
+    "cau_hoi": "Những vị tướng nào của nghĩa quân Lam Sơn đã trực tiếp chỉ huy quân đánh bại Vương Thông trong trận Tốt Động – Chúc Động?",
+    "dap_an_a": "Lý Triện, Đinh Lễ, Nguyễn Xí",
+    "dap_an_b": "Quang Trung và Ngô Văn Sở",
+    "dap_an_c": "Trần Quang Khải và Phạm Ngũ Lão",
+    "dap_an_d": "Lê Sát và Lưu Nhân Chú ở Chi Lăng",
+    "dap_an_dung": "A",
+    "giai_thich": "Các tướng Lý Triện, Đinh Lễ, Nguyễn Xí chỉ huy khoảng vài nghìn quân tinh nhuệ nhưng dùng mưu phục kích thắng hàng vạn quân Minh."
+  },
+  {
+    "id_sukien": 15,
+    "cau_hoi": "Chủ tướng nào của quân Minh chỉ huy đại quân phản công từ Đông Quan và bị thảm bại tại Tốt Động – Chúc Động?",
+    "dap_an_a": "Liễu Thăng",
+    "dap_an_b": "Mộc Thạnh",
+    "dap_an_c": "Hoàng Phúc",
+    "dap_an_d": "Vương Thông",
+    "dap_an_dung": "D",
+    "giai_thich": "Vương Thông mới được cử làm Tổng binh sang cứu vãn tình thế, đem khoảng 5–10 vạn quân tiến đánh vùng Ninh Kiều – Tốt Động nhưng đại bại."
+  },
+  {
+    "id_sukien": 15,
+    "cau_hoi": "Địa bàn diễn ra trận Tốt Động – Chúc Động ngày nay thuộc khu vực nào?",
+    "dap_an_a": "Huyện Chương Mỹ, Hà Nội (ven sông Đáy)",
+    "dap_an_b": "Tỉnh Nghệ An",
+    "dap_an_c": "Huyện Chi Lăng, Lạng Sơn",
+    "dap_an_d": "Thành phố Thanh Hóa",
+    "dap_an_dung": "A",
+    "giai_thich": "Tốt Động và Chúc Động nằm trên vùng đồng chiêm trũng thuộc huyện Chương Mỹ, ngoại thành Hà Nội ngày nay."
+  },
+  {
+    "id_sukien": 15,
+    "cau_hoi": "Ý nghĩa chiến lược của chiến thắng Tốt Động – Chúc Động năm 1426 đối với cục diện kháng chiến chống Minh là gì?",
+    "dap_an_a": "Mở đầu chiến dịch giải phóng Nghệ An",
+    "dap_an_b": "Kết thúc hoàn toàn khởi nghĩa Lam Sơn không cần trận Chi Lăng",
+    "dap_an_c": "Khiến quân Minh lập tức rút hết về nước ngay tháng 11/1426",
+    "dap_an_d": "Làm phá sản hoàn toàn thế phản công của quân Minh, buộc Vương Thông co cụm cố thủ trong thành Đông Quan chờ viện binh",
+    "dap_an_dung": "D",
+    "giai_thich": "Hàng vạn quân Minh bị tiêu diệt (Thượng thư Trần Hiệp tử trận), thế và lực xoay chuyển hẳn sang tay nghĩa quân Lam Sơn."
+  },
+  {
+    "id_sukien": 17,
+    "cau_hoi": "Hội thề Đông Quan được tổ chức vào ngày nào?",
+    "dap_an_a": "Ngày 18 tháng 9 năm 1427",
+    "dap_an_b": "Ngày 10 tháng 12 năm 1427 (22/11 âm lịch năm Đinh Mùi)",
+    "dap_an_c": "Ngày 7 tháng 11 năm 1426",
+    "dap_an_d": "Ngày 15 tháng 4 năm 1428",
+    "dap_an_dung": "B",
+    "giai_thich": "Sau thất bại ở Chi Lăng – Xương Giang, ngày 10/12/1427, hai bên tổ chức Hội thề Đông Quan kết thúc chiến tranh."
+  },
+  {
+    "id_sukien": 17,
+    "cau_hoi": "Hội thề Đông Quan diễn ra giữa hai nhân vật đại diện cao nhất nào của hai phía?",
+    "dap_an_a": "Lê Thánh Tông và Mộc Thạnh",
+    "dap_an_b": "Lê Lợi (Nghĩa quân Lam Sơn) và Tổng binh Vương Thông (Quân Minh)",
+    "dap_an_c": "Hồ Quý Ly và Trương Phụ",
+    "dap_an_d": "Nguyễn Trãi và Liễu Thăng",
+    "dap_an_dung": "B",
+    "giai_thich": "Lê Lợi cùng đại diện nghĩa quân và Tổng binh Vương Thông làm lễ ăn thề ở phía nam thành Đông Quan (Hà Nội)."
+  },
+  {
+    "id_sukien": 17,
+    "cau_hoi": "Cam kết cốt lõi của hai bên tại Hội thề Đông Quan là gì?",
+    "dap_an_a": "Nghĩa quân phải giao nộp toàn bộ vũ khí cho Vương Thông",
+    "dap_an_b": "Quân Minh ở lại thêm 10 năm rồi mới rút",
+    "dap_an_c": "Đại Việt tiếp tục giữ chức tỉnh Giao Chỉ thuộc nhà Minh",
+    "dap_an_d": "Quân Minh lập tức rút hết về nước; nghĩa quân Lam Sơn cấp lương thảo, thuyền ngựa và bảo đảm an toàn không sát hại quân Minh khi rút",
+    "dap_an_dung": "D",
+    "giai_thich": "Lê Lợi thể hiện tinh thần nhân nghĩa: mở đường hiếu sinh cho hơn 10 vạn hàng binh Minh rút về nước an toàn."
+  },
+  {
+    "id_sukien": 17,
+    "cau_hoi": "Tinh thần quân sự – nhân văn nào được thể hiện rõ nhất qua Hội thề Đông Quan?",
+    "dap_an_a": "Cắt đất biên giới phía Bắc để cầu hòa",
+    "dap_an_b": "Tuyệt giao hoàn toàn ngoại giao với nhà Minh",
+    "dap_an_c": "Truy kích tiêu diệt tới tên lính cuối cùng để thị uy",
+    "dap_an_d": "Tư tưởng 'lấy đại nghĩa thắng hung tàn, lấy chí nhân thay cường bạo' để giữ hòa hiếu lâu dài với phương Bắc",
+    "dap_an_dung": "D",
+    "giai_thich": "Chiến lược kết thúc chiến tranh trong danh dự cho đối phương giúp chấm dứt thù hận và giữ nền hòa bình lâu dài cho Đại Việt."
+  },
+  {
+    "id_sukien": 17,
+    "cau_hoi": "Hội thề Đông Quan năm 1427 khép lại giai đoạn lịch sử đau thương nào của dân tộc?",
+    "dap_an_a": "Thời kỳ Pháp thuộc",
+    "dap_an_b": "Cuộc phân tranh Trịnh – Nguyễn",
+    "dap_an_c": "20 năm đô hộ tàn bạo của nhà Minh (1407–1427, Bắc thuộc lần thứ tư)",
+    "dap_an_d": "Thời kỳ Bắc thuộc lần thứ hai",
+    "dap_an_dung": "C",
+    "giai_thich": "Đầu năm 1428, toàn bộ quân Minh rút khỏi Đại Việt, mở đầu triều đại Nhà Hậu Lê độc lập."
+  },
+  {
+    "id_sukien": 18,
+    "cau_hoi": "Cuộc chiến tranh Lê – Mạc (thường gọi là Nam – Bắc triều) diễn ra giữa hai thế lực nào?",
+    "dap_an_a": "Chúa Trịnh và Chúa Nguyễn",
+    "dap_an_b": "Nhà Mạc (Bắc triều) và lực lượng Nhà Hậu Lê phục hưng (Nam triều)",
+    "dap_an_c": "Nhà Hồ và Nhà Minh",
+    "dap_an_d": "Nhà Tây Sơn và Chúa Nguyễn",
+    "dap_an_dung": "B",
+    "giai_thich": "Sau khi Mạc Đăng Dung lập ra nhà Mạc (1527), Nguyễn Kim đưa con cháu nhà Lê về Thanh Hóa lập Nam triều (1533) đối đầu với Bắc triều."
+  },
+  {
+    "id_sukien": 18,
+    "cau_hoi": "Giai đoạn chính của cuộc nội chiến Lê – Mạc (thời kỳ Nam – Bắc triều trực tiếp đối đầu quanh kinh đô) kéo dài từ năm 1533 đến năm nào?",
+    "dap_an_a": "1427",
+    "dap_an_b": "1802",
+    "dap_an_c": "1789",
+    "dap_an_d": "1592 (khi quân Trịnh chiếm lại Thăng Long)",
+    "dap_an_dung": "D",
+    "giai_thich": "Từ 1533 đến 1592 là thời Nam – Bắc triều; sau năm 1592 tàn dư họ Mạc rút lên Cao Bằng cát cứ tiếp tới năm 1677/1683."
+  },
+  {
+    "id_sukien": 18,
+    "cau_hoi": "Trong thời kỳ Nam – Bắc triều (1533–1592), địa bàn kiểm soát của hai triều đình được phân chia chủ yếu ra sao?",
+    "dap_an_a": "Nhà Mạc làm chủ vùng Bắc Bộ (Thăng Long); Nhà Hậu Lê kiểm soát từ Thanh Hóa – Nghệ An trở vào Nam",
+    "dap_an_b": "Hai bên chia nhau qua vĩ tuyến 17",
+    "dap_an_c": "Nhà Mạc chỉ giữ vùng đảo Phú Quốc",
+    "dap_an_d": "Nhà Mạc giữ Gia Định; Nhà Lê giữ Thăng Long",
+    "dap_an_dung": "A",
+    "giai_thich": "Bắc triều (nhà Mạc) đóng tại Thăng Long – đồng bằng Bắc Bộ, còn Nam triều (Lê Trung hưng) đặt căn cứ ở Thanh Hóa."
+  },
+  {
+    "id_sukien": 18,
+    "cau_hoi": "Nhân vật nào khởi xướng lực lượng 'phù Lê diệt Mạc' năm 1533 trước khi quyền hành dần chuyển sang con rể Trịnh Kiểm?",
+    "dap_an_a": "Mạc Kính Điển",
+    "dap_an_b": "Nguyễn Huệ",
+    "dap_an_c": "Lê Quý Đôn",
+    "dap_an_d": "Nguyễn Kim",
+    "dap_an_dung": "D",
+    "giai_thich": "Cựu thần nhà Lê là Nguyễn Kim lập Lê Duy Ninh (Lê Trang Tông) ở Sầm Châu rồi tiến về Tây Đô (Thanh Hóa) dựng lại triều Lê."
+  },
+  {
+    "id_sukien": 18,
+    "cau_hoi": "Sự sụp đổ của nhà Mạc ở Thăng Long năm 1592 gián tiếp dẫn đến hệ quả chia cắt mới nào trong lịch sử Việt Nam?",
+    "dap_an_a": "Vua Lê Thánh Tông ban hành Luật Hồng Đức",
+    "dap_an_b": "Chấm dứt hoàn toàn mọi cuộc nội chiến ở Đại Việt",
+    "dap_an_c": "Nhà Minh quay trở lại đô hộ Đại Việt",
+    "dap_an_d": "Mâu thuẫn Trịnh – Nguyễn bùng phát thành cục diện Đàng Ngoài – Đàng Trong kéo dài hơn 150 năm",
+    "dap_an_dung": "D",
+    "giai_thich": "Khi họ Mạc bị đẩy lên Cao Bằng, họ Trịnh nắm quyền ở Đông Đô còn con cháu Nguyễn Kim (Nguyễn Hoàng) gây dựng thế lực riêng ở Thuận – Quảng."
+  },
+  {
+    "id_sukien": 19,
+    "cau_hoi": "Cuộc Trịnh – Nguyễn phân tranh bùng phát bằng chiến sự trực tiếp từ năm nào đến năm nào?",
+    "dap_an_a": "Từ năm 1627 đến năm 1777",
+    "dap_an_b": "Từ năm 1533 đến năm 1592",
+    "dap_an_c": "Từ năm 1418 đến năm 1427",
+    "dap_an_d": "Từ năm 1785 đến năm 1802",
+    "dap_an_dung": "A",
+    "giai_thich": "Chiến tranh Trịnh – Nguyễn nổ ra từ năm 1627 khi Trịnh Tráng đem quân đánh Nguyễn Phúc Nguyên và chấm dứt cục diện phân tranh vào năm 1777."
+  },
+  {
+    "id_sukien": 19,
+    "cau_hoi": "Con sông nào (thuộc Quảng Bình ngày nay) trở thành ranh giới chia cắt đất nước thành Đàng Ngoài và Đàng Trong suốt thế kỷ XVII–XVIII?",
+    "dap_an_a": "Sông Gianh",
+    "dap_an_b": "Sông Như Nguyệt",
+    "dap_an_c": "Sông Bạch Đằng",
+    "dap_an_d": "Sông Tiền",
+    "dap_an_dung": "A",
+    "giai_thich": "Sau bảy lần giao chiến bất phân thắng bại (1627–1672), hai họ Trịnh – Nguyễn lấy sông Gianh làm giới tuyến Đàng Ngoài – Đàng Trong."
+  },
+  {
+    "id_sukien": 19,
+    "cau_hoi": "Cả chúa Trịnh ở Đàng Ngoài và chúa Nguyễn ở Đàng Trong đều công khai dùng danh nghĩa gì để tập hợp nhân tâm?",
+    "dap_an_a": "'Phù Lê diệt Mạc' và tôn phù hoàng đế nhà Hậu Lê trên danh nghĩa",
+    "dap_an_b": "Xây dựng chế độ cộng hòa lập hiến",
+    "dap_an_c": "Tuyên bố tách làm hai quốc gia theo hai tôn giáo khác nhau",
+    "dap_an_d": "Khôi phục triều đại nhà Trần",
+    "dap_an_dung": "A",
+    "giai_thich": "Tuy thực tế chia đôi quyền lực nhưng cả hai thế lực Trịnh và Nguyễn đều không phế bỏ vua Lê, vẫn dùng niên hiệu vua Lê để giữ tính chính danh."
+  },
+  {
+    "id_sukien": 19,
+    "cau_hoi": "Hệ thống phòng thủ kiên cố nào do Đào Duy Từ thiết kế giúp chúa Nguyễn ở Đàng Trong giữ vững trước các đợt tiến công của chúa Trịnh?",
+    "dap_an_a": "Lũy Thầy (hệ thống lũy Trường Dục – Nhật Lệ ở Quảng Bình)",
+    "dap_an_b": "Phòng tuyến sông Như Nguyệt",
+    "dap_an_c": "Thành Tây Đô (thành nhà Hồ)",
+    "dap_an_d": "Thành Cổ Loa",
+    "dap_an_dung": "A",
+    "giai_thich": "Danh sĩ Đào Duy Từ giúp chúa Sãi Nguyễn Phúc Nguyên đắp Lũy Thầy vững chãi, làm thất bại hoàn toàn các chiến dịch nam tiến của quân Trịnh."
+  },
+  {
+    "id_sukien": 19,
+    "cau_hoi": "Lực lượng lịch sử nào đã nổi dậy từ năm 1771, lần lượt xóa bỏ cả thế lực chúa Nguyễn và chúa Trịnh để thống nhất lại đất nước?",
+    "dap_an_a": "Quân nhà Mạc từ Cao Bằng",
+    "dap_an_b": "Phong trào Tây Sơn (ba anh em Nguyễn Nhạc, Nguyễn Huệ, Nguyễn Lữ)",
+    "dap_an_c": "Phong trào Cần Vương",
+    "dap_an_d": "Nghĩa quân Lam Sơn",
+    "dap_an_dung": "B",
+    "giai_thich": "Nhà Tây Sơn đánh đổ chính quyền chúa Nguyễn (1777) và tiến ra Bắc Hà diệt tập đoàn chúa Trịnh (1786), chấm dứt hơn 200 năm chia cắt."
+  },
+  {
+    "id_sukien": 20,
+    "cau_hoi": "Khởi nghĩa Tây Sơn bắt đầu bùng nổ vào năm 1771 tại vùng đất nào (tỉnh Bình Định/Gia Lai)?",
+    "dap_an_a": "Ấp Tây Sơn (tỉnh Bình Định / vùng Tây Sơn thượng đạo)",
+    "dap_an_b": "Lam Sơn (Thanh Hóa)",
+    "dap_an_c": "Gia Định",
+    "dap_an_d": "Thăng Long",
+    "dap_an_dung": "A",
+    "giai_thich": "Ba anh em Nguyễn Nhạc, Nguyễn Huệ, Nguyễn Lữ dựng cờ khởi nghĩa ở vùng Tây Sơn thượng đạo (An Khê) rồi hạ sơn về Quy Nhơn."
+  },
+  {
+    "id_sukien": 20,
+    "cau_hoi": "Ba nhân vật trụ cột sáng lập phong trào và triều đại Nhà Tây Sơn là những ai?",
+    "dap_an_a": "Lê Lợi, Nguyễn Trãi và Lê Lai",
+    "dap_an_b": "Trịnh Kiểm, Trịnh Tùng và Trịnh Tráng",
+    "dap_an_c": "Nguyễn Nhạc, Nguyễn Huệ và Nguyễn Lữ",
+    "dap_an_d": "Nguyễn Kim, Nguyễn Hoàng và Nguyễn Phúc Nguyên",
+    "dap_an_dung": "C",
+    "giai_thich": "Ba anh em họ Nguyễn ở Tây Sơn giữ các vai trò: Nguyễn Nhạc (Thái Đức hoàng đế), Nguyễn Huệ (Bắc Bình Vương / Quang Trung), Nguyễn Lữ (Đông Định Vương)."
+  },
+  {
+    "id_sukien": 20,
+    "cau_hoi": "Khẩu hiệu nổi tiếng nào được nghĩa quân Tây Sơn sử dụng để thu phục lòng dân nghèo thời kỳ đầu khởi nghĩa?",
+    "dap_an_a": "'Đánh đuổi đế quốc Mỹ'",
+    "dap_an_b": "'Cần Vương cứu nước'",
+    "dap_an_c": "'Lấy của người giàu chia cho người nghèo'",
+    "dap_an_d": "'Phù Lê diệt Mạc'",
+    "dap_an_dung": "C",
+    "giai_thich": "Trong bối cảnh Trương Phúc Loan chuyên quyền, sưu thuế nặng nề ở Đàng Trong, nghĩa quân Tây Sơn đánh vào bọn tham quan và chia tài sản cho dân nghèo."
+  },
+  {
+    "id_sukien": 20,
+    "cau_hoi": "Triều đại Nhà Tây Sơn tồn tại trong khoảng thời gian chính thức nào trước khi triều Nguyễn được thành lập?",
+    "dap_an_a": "Từ năm 1778 đến năm 1802",
+    "dap_an_b": "Từ năm 1533 đến năm 1592",
+    "dap_an_c": "Từ năm 1627 đến năm 1777",
+    "dap_an_d": "Từ năm 1802 đến năm 1884",
+    "dap_an_dung": "A",
+    "giai_thich": "Năm 1778, Nguyễn Nhạc xưng Hoàng đế ở Quy Nhơn mở đầu vương triều Tây Sơn và tồn tại đến năm 1802 khi Nguyễn Ánh chiếm Phú Xuân và Bắc Hà."
+  },
+  {
+    "id_sukien": 20,
+    "cau_hoi": "Đóng góp vĩ đại nhất của triều đại Nhà Tây Sơn đối với tiến trình lịch sử dân tộc Việt Nam là gì?",
+    "dap_an_a": "Xóa bỏ ranh giới chia cắt Đàng Trong – Đàng Ngoài, bước đầu thống nhất đất nước và đánh tan hai cuộc xâm lăng Xiêm – Thanh",
+    "dap_an_b": "Dời kinh đô ra Cổ Loa",
+    "dap_an_c": "Ký kết Hiệp ước Nhâm Tuất với Pháp",
+    "dap_an_d": "Mở đầu thời kỳ Bắc thuộc",
+    "dap_an_dung": "A",
+    "giai_thich": "Tây Sơn ghi dấu ấn rực rỡ nhất qua công cuộc thống nhất lãnh thổ và các chiến thắng Rạch Gầm – Xoài Mút (1785), Ngọc Hồi – Đống Đa (1789)."
+  },
+  {
+    "id_sukien": 24,
+    "cau_hoi": "Cuộc khởi nghĩa Yên Thế chống thực dân Pháp kéo dài gần 30 năm (1884–1913) gắn liền với tên tuổi vị thủ lĩnh kiệt xuất nào?",
+    "dap_an_a": "Phan Đình Phùng",
+    "dap_an_b": "Hoàng Hoa Thám ('Hùm xám Yên Thế', cùng Đề Nắm ở giai đoạn đầu)",
+    "dap_an_c": "Nguyễn Thái Học",
+    "dap_an_d": "Phan Bội Châu",
+    "dap_an_dung": "B",
+    "giai_thich": "Sau khi Lương Văn Nắm (Đề Nắm) mất, Hoàng Hoa Thám (Đề Thám) trực tiếp lãnh đạo nghĩa quân Yên Thế kiên cường chống Pháp tới năm 1913."
+  },
+  {
+    "id_sukien": 24,
+    "cau_hoi": "Địa bàn hoạt động chủ yếu của nghĩa quân Yên Thế nằm ở vùng núi rừng nào?",
+    "dap_an_a": "Vùng Yên Thế (Bắc Giang) mở rộng sang Thái Nguyên và lân cận",
+    "dap_an_b": "Vùng Hương Khê (Hà Tĩnh)",
+    "dap_an_c": "Vùng Tây Nguyên",
+    "dap_an_d": "Vùng đồng bằng Nam Bộ",
+    "dap_an_dung": "A",
+    "giai_thich": "Căn cứ Phồn Xương ở Yên Thế Thượng (Bắc Giang) có địa thế hiểm trở giúp nghĩa quân đánh du kích hiệu quả trong nhiều thập niên."
+  },
+  {
+    "id_sukien": 24,
+    "cau_hoi": "Lực lượng tham gia nòng cốt của Khởi nghĩa Yên Thế là thành phần xã hội nào?",
+    "dap_an_a": "Sinh viên du học từ Nhật Bản trở về",
+    "dap_an_b": "Những người nông dân yêu nước bảo vệ ruộng đất và cuộc sống tự do của mình trước ách thực dân",
+    "dap_an_c": "Các quan lại triều Nguyễn theo chiếu Cần Vương",
+    "dap_an_d": "Tư sản công thương tại Sài Gòn",
+    "dap_an_dung": "B",
+    "giai_thich": "Khởi nghĩa Yên Thế mang tính chất tự phát, kiên cường của nông dân chống lại sự bình định và cướp đoạt ruộng đất của Pháp."
+  },
+  {
+    "id_sukien": 24,
+    "cau_hoi": "Trong quá trình đấu tranh (1884–1913), Hoàng Hoa Thám từng hai lần làm gì với thực dân Pháp để bảo toàn lực lượng và củng cố căn cứ?",
+    "dap_an_a": "Ký hiệp ước nhượng toàn bộ Bắc Kỳ cho Pháp",
+    "dap_an_b": "Chủ động giảng hòa tạm thời (năm 1894 và 1897) để sản xuất, tích trữ lương thực và vũ khí",
+    "dap_an_c": "Đưa quân sang đóng ở Pháp",
+    "dap_an_d": "Giải tán hoàn toàn nghĩa quân từ năm 1890",
+    "dap_an_dung": "B",
+    "giai_thich": "Hai lần hòa hoãn (1894–1895 và 1897–1909) thể hiện sự mềm dẻo khôn khéo của Đề Thám trước kẻ thù mạnh hơn."
+  },
+  {
+    "id_sukien": 24,
+    "cau_hoi": "Điểm đặc biệt giúp Khởi nghĩa Yên Thế được đánh giá cao trong phong trào yêu nước cuối XIX – đầu XX là gì?",
+    "dap_an_a": "Có sự lãnh đạo của Đảng Cộng sản từ năm 1890",
+    "dap_an_b": "Là cuộc khởi nghĩa nông dân bền bỉ nhất, tồn tại lâu dài hơn cả phong trào Cần Vương (tới năm 1913)",
+    "dap_an_c": "Hoàn toàn dựa vào viện trợ của quân đội Mỹ",
+    "dap_an_d": "Đã giải phóng hoàn toàn Hà Nội vào năm 1908",
+    "dap_an_dung": "B",
+    "giai_thich": "Gần 30 năm chiến đấu đã chứng tỏ sức mạnh quật khởi của giai cấp nông dân Việt Nam, làm tiêu hao lớn sinh lực quân Pháp."
+  },
+  {
+    "id_sukien": 26,
+    "cau_hoi": "Cuộc Khởi nghĩa Yên Bái ngày 9/2/1930 do tổ chức chính trị nào phát động và lãnh đạo?",
+    "dap_an_a": "Đảng Cộng sản Việt Nam",
+    "dap_an_b": "Mặt trận Việt Minh",
+    "dap_an_c": "Việt Nam Quốc dân Đảng (VNQDĐ)",
+    "dap_an_d": "Duy Tân hội",
+    "dap_an_dung": "C",
+    "giai_thich": "Sau khi bị thực dân Pháp khủng bố gắt gao, Việt Nam Quốc dân Đảng phát động cuộc khởi nghĩa vũ trang ở Yên Bái và một số tỉnh Bắc Kỳ."
+  },
+  {
+    "id_sukien": 26,
+    "cau_hoi": "Lãnh tụ tối cao của Việt Nam Quốc dân Đảng trong cuộc Khởi nghĩa Yên Bái năm 1930 là ai?",
+    "dap_an_a": "Nguyễn Thái Học",
+    "dap_an_b": "Phan Châu Trinh",
+    "dap_an_c": "Trần Phú",
+    "dap_an_d": "Hoàng Hoa Thám",
+    "dap_an_dung": "A",
+    "giai_thich": "Nguyễn Thái Học (cùng Phó Đức Chính, Nguyễn Khắc Nhu) là những người sáng lập và lãnh đạo trực tiếp cuộc khởi nghĩa."
+  },
+  {
+    "id_sukien": 26,
+    "cau_hoi": "Mục tiêu chính trị mà Khởi nghĩa Yên Bái (1930) hướng tới là gì?",
+    "dap_an_a": "Đánh đổ chính quyền thực dân Pháp để xây dựng nước Việt Nam độc lập theo chính thể cộng hòa",
+    "dap_an_b": "Đòi giảm thuế chợ ở riêng tỉnh Yên Bái",
+    "dap_an_c": "Xin Pháp ban hành quyền tự trị trong Liên hiệp Pháp",
+    "dap_an_d": "Khôi phục chế độ quân chủ chuyên chế nhà Nguyễn",
+    "dap_an_dung": "A",
+    "giai_thich": "Tư tưởng của VNQDĐ chịu ảnh hưởng xu hướng dân chủ tư sản (Tam dân), hướng tới nền cộng hòa độc lập."
+  },
+  {
+    "id_sukien": 26,
+    "cau_hoi": "Câu nói bất hủ nào được ghi nhận gắn liền với ý chí hy sinh của Nguyễn Thái Học trước khi phát động khởi nghĩa ('Không thành công thì cũng thành nhân')?",
+    "dap_an_a": "'Không thành công thì cũng thành nhân'",
+    "dap_an_b": "'Bao giờ người Tây nhổ hết cỏ nước Nam...'",
+    "dap_an_c": "'Quyết tử cho Tổ quốc quyết sinh'",
+    "dap_an_d": "'Tôi chỉ biết tiến chứ không biết lùi'",
+    "dap_an_dung": "A",
+    "giai_thich": "Nguyễn Thái Học biết lực lượng còn non yếu nhưng vẫn quyết định hành động để thức tỉnh tinh thần yêu nước đồng bào."
+  },
+  {
+    "id_sukien": 26,
+    "cau_hoi": "Sự thất bại của Khởi nghĩa Yên Bái năm 1930 đã chứng minh điều gì về lịch sử cách mạng Việt Nam lúc bấy giờ?",
+    "dap_an_a": "Con đường cứu nước theo khuynh hướng dân chủ tư sản của VNQDĐ đã lâm vào bế tắc, nhường vai trò lịch sử cho giai cấp vô sản",
+    "dap_an_b": "Thực dân Pháp lập tức trao trả độc lập cho Bắc Kỳ",
+    "dap_an_c": "Phong trào Cần Vương hồi sinh trở lại",
+    "dap_an_d": "Việt Nam Quốc dân Đảng chuyển sang nắm chính quyền toàn quốc",
+    "dap_an_dung": "A",
+    "giai_thich": "Sau thất bại năm 1930, VNQDĐ tan rã về tổ chức trong nước, khẳng định sự tất yếu của ngọn cờ lãnh đạo từ Đảng Cộng sản."
+  },
+  {
+    "id_sukien": 27,
+    "cau_hoi": "Phong trào Xô Viết Nghệ Tĩnh diễn ra sôi nổi nhất trong khoảng thời gian nào?",
+    "dap_an_a": "Giai đoạn 1936–1939",
+    "dap_an_b": "Giai đoạn 1959–1960",
+    "dap_an_c": "Trong cao trào cách mạng 1930–1931",
+    "dap_an_d": "Năm 1945",
+    "dap_an_dung": "C",
+    "giai_thich": "Phong trào Xô Viết Nghệ Tĩnh là đỉnh cao của cao trào cách mạng 1930–1931 ngay sau khi Đảng Cộng sản Việt Nam ra đời."
+  },
+  {
+    "id_sukien": 27,
+    "cau_hoi": "Cuộc đấu tranh mở đầu phong trào Xô Viết Nghệ Tĩnh gắn với ngày Quốc tế Lao động 1/5/1930 diễn ra mạnh mẽ đầu tiên ở đâu?",
+    "dap_an_a": "Cảng Sài Gòn",
+    "dap_an_b": "Thủ đô Hà Nội",
+    "dap_an_c": "Vùng mỏ Quảng Ninh",
+    "dap_an_d": "Khu vực công nghiệp Vinh – Bến Thủy và các vùng phụ cận ở Nghệ An, Hà Tĩnh",
+    "dap_an_dung": "D",
+    "giai_thich": "Công nhân Vinh – Bến Thủy cùng nông dân Hưng Nguyên, Thanh Chương vùng lên bãi công, biểu tình mở đầu làn sóng đấu tranh ở hai tỉnh Nghệ – Tĩnh."
+  },
+  {
+    "id_sukien": 27,
+    "cau_hoi": "Vì sao phong trào cách mạng 1930–1931 tại Nghệ An và Hà Tĩnh lại mang tên gọi 'Xô Viết Nghệ Tĩnh'?",
+    "dap_an_a": "Vì có quân đội Liên Xô trực tiếp đổ bộ vào Vinh",
+    "dap_an_b": "Vì phong trào chỉ hoạt động bí mật ở nước ngoài",
+    "dap_an_c": "Vì chính quyền thực dân – phong kiến ở nhiều thôn xã bị tan rã, các tổ chức chính quyền cách mạng sơ khai kiểu Xô viết của nhân dân được lập ra",
+    "dap_an_d": "Vì do Toàn quyền Đông Dương đặt tên",
+    "dap_an_dung": "C",
+    "giai_thich": "Tại nhiều xã thuộc Thanh Chương, Nam Đàn, Can Lộc..., các Ban Chấp hành nông hội xã đứng ra quản lý mọi mặt như một chính quyền nhân dân."
+  },
+  {
+    "id_sukien": 27,
+    "cau_hoi": "Các chính quyền Xô viết ở Nghệ An và Hà Tĩnh năm 1930 đã thực hiện những chính sách tiến bộ nào cho người dân?",
+    "dap_an_a": "Tăng gấp đôi sưu thuế cho địa chủ",
+    "dap_an_b": "Cấm người dân học chữ và đóng cửa trường học",
+    "dap_an_c": "Bãi bỏ các thứ thuế vô lý, chia ruộng công cho dân nghèo, tổ chức học chữ Quốc ngữ và bài trừ hủ tục",
+    "dap_an_d": "Ký hiệp ước buôn bán vũ khí với Nhật",
+    "dap_an_dung": "C",
+    "giai_thich": "Dù chỉ tồn tại vài tháng nhưng chính quyền Xô viết đã đem lại nhiều quyền lợi thiết thực về kinh tế, văn hóa, xã hội cho nông dân."
+  },
+  {
+    "id_sukien": 27,
+    "cau_hoi": "Bài học lịch sử quý giá nhất rút ra từ phong trào Xô Viết Nghệ Tĩnh (1930–1931) là gì?",
+    "dap_an_a": "Không cần liên kết giữa công nhân và nông dân",
+    "dap_an_b": "Cách mạng không cần tổ chức chính quyền cơ sở",
+    "dap_an_c": "Chỉ cần đấu tranh nghị trường mà không cần quần chúng",
+    "dap_an_d": "Khẳng định sức mạnh của khối liên minh công – nông dưới sự lãnh đạo của Đảng (cuộc tổng diễn tập đầu tiên cho Cách mạng Tháng Tám)",
+    "dap_an_dung": "D",
+    "giai_thich": "Cao trào 1930–1931 với đỉnh cao Xô Viết Nghệ Tĩnh được đánh giá là cuộc tổng diễn tập đầu tiên chuẩn bị cho thắng lợi năm 1945."
+  },
+  {
+    "id_sukien": 31,
+    "cau_hoi": "Chiến dịch Việt Bắc Thu – Đông năm 1947 của quân dân ta nhằm đánh bại cuộc hành quân quy mô lớn nào của thực dân Pháp?",
+    "dap_an_a": "Cuộc hành quân Léa (tiếp theo là hành quân Ceinture)",
+    "dap_an_b": "Chiến dịch Atlante",
+    "dap_an_c": "Cuộc hành quân Starlite",
+    "dap_an_d": "Kế hoạch Navarre",
+    "dap_an_dung": "A",
+    "giai_thich": "Tháng 10/1947, Pháp huy động khoảng 12.000 quân mở hành quân Léa nhảy dù xuống Bắc Kạn hòng chụp bắt cơ quan đầu não kháng chiến."
+  },
+  {
+    "id_sukien": 31,
+    "cau_hoi": "Mục tiêu chiến lược cao nhất của Pháp khi tấn công lên căn cứ địa Việt Bắc Thu – Đông 1947 là gì?",
+    "dap_an_a": "Mở đường giao thông thương mại sang Thái Lan",
+    "dap_an_b": "Rút toàn bộ quân Pháp khỏi Bắc Bộ",
+    "dap_an_c": "Phá hủy cơ quan đầu não kháng chiến của Chính phủ ta, tiêu diệt bộ đội chủ lực và khóa chặt biên giới Việt – Trung để kết thúc nhanh chiến tranh",
+    "dap_an_d": "Tổ chức tổng tuyển cử tự do ở Việt Bắc",
+    "dap_an_dung": "C",
+    "giai_thich": "Pháp muốn áp dụng chiến lược 'đánh nhanh, thắng nhanh', tiêu diệt Trung ương Đảng và Hồ Chủ tịch ngay trong năm 1947."
+  },
+  {
+    "id_sukien": 31,
+    "cau_hoi": "Chiến thắng vang dội nào trên Đường số 4 và trên dòng sông Lô đã góp phần bẻ gãy hai gọng kìm tiến công của quân Pháp ở Việt Bắc 1947?",
+    "dap_an_a": "Trận đồi Him Lam ở Điện Biên Phủ",
+    "dap_an_b": "Chiến thắng Đoan Hùng – sông Lô và phục kích Đèo Bông Lau (Đường 4)",
+    "dap_an_c": "Trận Ấp Bắc và trận Bình Giã",
+    "dap_an_d": "Trận Đông Khê năm 1950",
+    "dap_an_dung": "B",
+    "giai_thich": "Trên hướng sông Lô (Đoan Hùng, Khe Lau) pháo binh ta bắn chìm nhiều tàu chiến địch; trên Đường số 4 (Đèo Bông Lau) tiêu diệt nhiều đoàn xe cơ giới Pháp."
+  },
+  {
+    "id_sukien": 31,
+    "cau_hoi": "Kết quả của Chiến dịch Việt Bắc Thu – Đông 1947 là gì?",
+    "dap_an_a": "Pháp buộc phải rút đại quân khỏi Việt Bắc, căn cứ địa và cơ quan đầu não kháng chiến được bảo toàn vững chắc",
+    "dap_an_b": "Quân Pháp chiếm đóng lâu dài toàn bộ vùng Việt Bắc đến năm 1954",
+    "dap_an_c": "Hai bên ký Hiệp định Sơ bộ lần thứ hai",
+    "dap_an_d": "Chính phủ kháng chiến phải chuyển vào Sài Gòn",
+    "dap_an_dung": "A",
+    "giai_thich": "Sau hơn 75 ngày đêm (10–12/1947), phần lớn quân Pháp rút chạy khỏi Việt Bắc với hàng nghìn binh lính bị loại khỏi vòng chiến đấu."
+  },
+  {
+    "id_sukien": 31,
+    "cau_hoi": "Ý nghĩa chiến lược quan trọng nhất của thắng lợi Chiến dịch Việt Bắc Thu – Đông 1947 là gì?",
+    "dap_an_a": "Mỹ rút hoàn toàn khỏi Đông Dương",
+    "dap_an_b": "Chấm dứt hoàn toàn Chiến tranh Đông Dương",
+    "dap_an_c": "Làm phá sản hoàn toàn chiến lược 'đánh nhanh thắng nhanh' của Pháp, buộc Pháp phải chuyển sang đánh lâu dài",
+    "dap_an_d": "Khai thông biên giới Việt – Trung nhận viện trợ trực tiếp",
+    "dap_an_dung": "C",
+    "giai_thich": "Thất bại tại Việt Bắc đánh dấu bước chuyển từ thế phòng ngự bị động sang thế giằng co bất lợi cho chiến lược tốc chiến của Pháp."
+  },
+  {
+    "id_sukien": 32,
+    "cau_hoi": "Chiến dịch Biên giới Thu – Đông năm 1950 (còn gọi là Chiến dịch Lê Hồng Phong 2) diễn ra vào thời gian nào?",
+    "dap_an_a": "Từ ngày 16/09 đến ngày 14/10/1950",
+    "dap_an_b": "Từ ngày 10/12/1951 đến 25/02/1952",
+    "dap_an_c": "Từ ngày 13/03 đến ngày 07/05/1954",
+    "dap_an_d": "Từ ngày 07/10 đến ngày 19/12/1947",
+    "dap_an_dung": "A",
+    "giai_thich": "Chiến dịch diễn ra gần 1 tháng trên tuyến Đường số 4 từ Cao Bằng đến Lạng Sơn vào mùa thu 1950."
+  },
+  {
+    "id_sukien": 32,
+    "cau_hoi": "Mục tiêu chính của Quân đội Nhân dân Việt Nam khi mở Chiến dịch Biên giới năm 1950 là gì?",
+    "dap_an_a": "Tiến công vào miền Tây Nam Bộ",
+    "dap_an_b": "Tiêu diệt sinh lực địch, khai thông biên giới Việt – Trung để mở rộng căn cứ Việt Bắc và tiếp nhận viện trợ quốc tế",
+    "dap_an_c": "Giải phóng trực tiếp nội thành Hà Nội",
+    "dap_an_d": "Bảo vệ thành Cổ Loa khỏi quân Mông Cổ",
+    "dap_an_dung": "B",
+    "giai_thich": "Quân ta chủ động mở chiến dịch nhằm phá vỡ vòng vây Đường số 4 mà Pháp dựng lên để cô lập Việt Bắc."
+  },
+  {
+    "id_sukien": 32,
+    "cau_hoi": "Trận đánh mở màn then chốt mang tính đột phá trong Chiến dịch Biên giới 1950 là việc quân ta tiến công tiêu diệt cứ điểm nào?",
+    "dap_an_a": "Tập đoàn cứ điểm Điện Biên Phủ",
+    "dap_an_b": "Thị xã Hòa Bình",
+    "dap_an_c": "Đồn Phủ Thông",
+    "dap_an_d": "Cụm cứ điểm Đông Khê (Cao Bằng)",
+    "dap_an_dung": "D",
+    "giai_thich": "Đánh vào Đông Khê ('điểm huyệt' giữa Cao Bằng và Thất Khê) buộc quân Pháp ở Cao Bằng phải rút chạy và quân Thất Khê phải lên cứu viện, rơi vào trận địa phục kích."
+  },
+  {
+    "id_sukien": 32,
+    "cau_hoi": "Một loạt thị xã quan trọng nào ở vùng biên giới được giải phóng khi tuyến phòng thủ Đường số 4 của Pháp sụp đổ tháng 10/1950?",
+    "dap_an_a": "Cao Bằng, Đông Khê, Thất Khê, Na Sầm, Đồng Đăng, Lạng Sơn (cùng Đình Lập, Lào Cai)",
+    "dap_an_b": "Huế, Đà Nẵng và Quy Nhơn",
+    "dap_an_c": "Sài Gòn và Mỹ Tho",
+    "dap_an_d": "Hải Phòng và Nam Định",
+    "dap_an_dung": "A",
+    "giai_thich": "Sau thảm bại của hai binh đoàn Le Page và Charton, quân Pháp hốt hoảng rút bỏ toàn bộ hàng lang biên giới Đông Bắc từ Cao Bằng tới Lạng Sơn."
+  },
+  {
+    "id_sukien": 32,
+    "cau_hoi": "Bước ngoặt chiến lược to lớn mà thắng lợi Chiến dịch Biên giới 1950 mang lại cho cuộc kháng chiến chống Pháp là gì?",
+    "dap_an_a": "Mỹ ngừng hoàn toàn viện trợ cho Pháp",
+    "dap_an_b": "Việt Nam bước vào giai đoạn Tổng khởi nghĩa năm 1945",
+    "dap_an_c": "Quân dân ta giành được quyền chủ động chiến lược trên chiến trường chính Bắc Bộ (chiến dịch tiến công quy mô lớn đầu tiên thắng lợi)",
+    "dap_an_d": "Pháp ký ngay Hiệp định Genève chấm dứt chiến tranh",
+    "dap_an_dung": "C",
+    "giai_thich": "Từ đây, bộ đội chủ lực Việt Nam chuyển sang thế chủ động tiến công cho tới chiến thắng Điện Biên Phủ 1954."
+  },
+  {
+    "id_sukien": 33,
+    "cau_hoi": "Chiến dịch Hòa Bình do Quân đội Nhân dân Việt Nam tiến hành diễn ra trong khoảng thời gian nào?",
+    "dap_an_a": "Từ 14/10 đến 10/12/1952",
+    "dap_an_b": "Từ 16/09 đến 14/10/1950",
+    "dap_an_c": "Năm 1947",
+    "dap_an_d": "Từ ngày 10/12/1951 đến ngày 25/02/1952",
+    "dap_an_dung": "D",
+    "giai_thich": "Sau khi tướng De Lattre de Tassigny đánh chiếm thị xã Hòa Bình (11/1951), quân ta mở chiến dịch phản công và tiến công kéo dài hơn 2 tháng."
+  },
+  {
+    "id_sukien": 33,
+    "cau_hoi": "Hướng tiến công chủ yếu của Quân đội ta trong Chiến dịch Hòa Bình (1951–1952) tập trung tại khu vực nào?",
+    "dap_an_a": "Khu vực Bình Giã (Phước Tuy)",
+    "dap_an_b": "Khu vực thị xã Hòa Bình – phòng tuyến sông Đà – Đường số 6",
+    "dap_an_c": "Cánh đồng Mường Thanh (Điện Biên)",
+    "dap_an_d": "Tuyến Đường số 4 Cao Bằng – Lạng Sơn",
+    "dap_an_dung": "B",
+    "giai_thich": "Hướng chủ yếu của chiến dịch nhắm vào Hòa Bình, sông Đà và Đường số 6 để cắt đứt tiếp tế của Pháp."
+  },
+  {
+    "id_sukien": 33,
+    "cau_hoi": "Ý đồ của tổng chỉ huy Pháp De Lattre khi đánh chiếm Hòa Bình tháng 11/1951 là gì?",
+    "dap_an_a": "Mở đường tiến vào Sài Gòn",
+    "dap_an_b": "Thành lập 'Xứ Thái tự trị' ở Tây Bắc",
+    "dap_an_c": "Chuẩn bị rút quân toàn bộ về cảng Hải Phòng",
+    "dap_an_d": "Cắt đứt hành lang liên lạc giữa căn cứ địa Việt Bắc với Liên khu III, Liên khu IV và tạo khu vực tập trung lôi kéo bộ đội chủ lực ta",
+    "dap_an_dung": "D",
+    "giai_thich": "Pháp hy vọng chiếm Hòa Bình để giành lại thế chủ động và ngăn tuyến chi viện Bắc – Trung."
+  },
+  {
+    "id_sukien": 33,
+    "cau_hoi": "Trong lúc chủ lực ta vây ép địch ở mặt trận Hòa Bình (1951–1952), mặt trận phối hợp ở đồng bằng Bắc Bộ đã đạt kết quả nổi bật gì?",
+    "dap_an_a": "Rút hết dân quân đồng bằng lên Tây Bắc",
+    "dap_an_b": "Tạm ngừng mọi hoạt động quân sự ở đồng bằng",
+    "dap_an_c": "Chỉ tập trung bảo vệ biên giới Việt – Trung",
+    "dap_an_d": "Đẩy mạnh chiến tranh du kích rộng khắp vùng sau lưng địch, khôi phục và mở rộng nhiều khu du kích",
+    "dap_an_dung": "D",
+    "giai_thich": "Hai đại đoàn 320 và 316 luồn sâu vào vùng tạm chiếm đồng bằng Bắc Bộ, tạo thế phối hợp chặt chẽ giữa chính diện và hậu địch."
+  },
+  {
+    "id_sukien": 33,
+    "cau_hoi": "Kết quả cuối cùng của Chiến dịch Hòa Bình (2/1952) là gì?",
+    "dap_an_a": "Hiệp định Paris được ký kết tại Hòa Bình",
+    "dap_an_b": "Pháp phải rút bỏ hoàn toàn thị xã Hòa Bình và phòng tuyến sông Đà; kế hoạch chiếm đóng Hòa Bình bị đánh bại",
+    "dap_an_c": "Thị xã Hòa Bình trở thành thủ đô của Pháp",
+    "dap_an_d": "Quân Pháp giữ vững được Đường số 6 đến năm 1954",
+    "dap_an_dung": "B",
+    "giai_thich": "Ngày 22–25/2/1952, Pháp buộc phải rút khỏi Hòa Bình với tổn thất nặng nề, hành lang Việt Bắc – Liên khu III, IV được khai thông."
+  },
+  {
+    "id_sukien": 34,
+    "cau_hoi": "Chiến dịch Tây Bắc do Quân đội Nhân dân Việt Nam thực hiện diễn ra vào thời gian nào?",
+    "dap_an_a": "Từ 13/03 đến 07/05/1954",
+    "dap_an_b": "Từ 10/12/1951 đến 25/02/1952",
+    "dap_an_c": "Từ ngày 14/10 đến ngày 10/12/1952",
+    "dap_an_d": "Năm 1950",
+    "dap_an_dung": "C",
+    "giai_thich": "Thu – Đông 1952, Bộ Chính trị quyết định mở Chiến dịch Tây Bắc nhằm giải phóng vùng rừng núi chiến lược phía Tây Bắc."
+  },
+  {
+    "id_sukien": 34,
+    "cau_hoi": "Một trong những âm mưu chính trị quan trọng của thực dân Pháp tại Tây Bắc bị chiến dịch năm 1952 làm thất bại là gì?",
+    "dap_an_a": "Âm mưu chia đôi đất nước tại vĩ tuyến 17",
+    "dap_an_b": "Âm mưu chia rẽ dân tộc để lập 'Xứ Thái tự trị' làm vùng đệm chống cách mạng",
+    "dap_an_c": "Kế hoạch hành quân Léa lên Việt Bắc",
+    "dap_an_d": "Âm mưu thành lập 'Chính phủ Đế quốc Việt Nam'",
+    "dap_an_dung": "B",
+    "giai_thich": "Pháp dùng chiêu bài 'Xứ Thái tự trị' để lôi kéo đồng bào dân tộc thiểu số và kiểm soát hành lang nối với Thượng Lào."
+  },
+  {
+    "id_sukien": 34,
+    "cau_hoi": "Địa bàn rộng lớn nào đã được quân ta giải phóng trong Chiến dịch Tây Bắc năm 1952?",
+    "dap_an_a": "Toàn bộ tỉnh Điện Biên và tập đoàn cứ điểm Mường Thanh",
+    "dap_an_b": "Các tỉnh Tây Nguyên và Huế",
+    "dap_an_c": "Nghĩa Lộ, Sơn La (trừ Nà Sản) cùng phần lớn vùng đất giữa sông Thao và sông Đà nối liền Tây Bắc với Việt Bắc – Thượng Lào",
+    "dap_an_d": "Thủ đô Hà Nội và Hải Phòng",
+    "dap_an_dung": "C",
+    "giai_thich": "Quân ta hạ hàng loạt cứ điểm mạnh như Nghĩa Lộ, giải phóng khoảng 28.000 km2 với hơn 25 vạn dân Tây Bắc."
+  },
+  {
+    "id_sukien": 34,
+    "cau_hoi": "Để kéo quân chủ lực ta ra khỏi Tây Bắc (nhưng không thành công), quân Pháp đã mở cuộc hành quân nghi binh nào lên vùng Phú Thọ?",
+    "dap_an_a": "Hành quân Starlite",
+    "dap_an_b": "Hành quân Lorraine (Lo-ren)",
+    "dap_an_c": "Hành quân Léa",
+    "dap_an_d": "Hành quân Junction City",
+    "dap_an_dung": "B",
+    "giai_thich": "Pháp đưa khoảng 3 vạn quân đánh lên Phú Thọ – Đoan Hùng (hành quân Lorraine), nhưng bộ đội ta vẫn giữ vững quyết tâm tiến công Tây Bắc và đánh tan địch trên đường rút."
+  },
+  {
+    "id_sukien": 34,
+    "cau_hoi": "Thắng lợi của Chiến dịch Tây Bắc (1952) có ý nghĩa chuẩn bị gì cho cục diện chiến trường Đông Dương năm 1953–1954?",
+    "dap_an_a": "Buộc quân Nhật ở Tây Bắc đầu hàng",
+    "dap_an_b": "Khiến Mỹ chấm dứt chiến tranh ngay năm 1952",
+    "dap_an_c": "Pháp mở đường tiến chiếm căn cứ Việt Bắc",
+    "dap_an_d": "Mở rộng căn cứ địa kháng chiến nối thông với Thượng Lào, đặt tiền đề trực tiếp cho chiến dịch Thượng Lào (1953) và Điện Biên Phủ (1954)",
+    "dap_an_dung": "D",
+    "giai_thich": "Giải phóng vùng Tây Bắc rộng lớn tạo bàn đạp chiến lược vững chắc giúp bộ đội ta triển khai lực lượng trong Đông – Xuân 1953–1954."
+  },
+  {
+    "id_sukien": 37,
+    "cau_hoi": "Phong trào Đồng khởi ở miền Nam diễn ra vào thời gian nào và đạt đỉnh cao năm nào?",
+    "dap_an_a": "Năm 1954–1955",
+    "dap_an_b": "Năm 1968",
+    "dap_an_c": "Năm 1975",
+    "dap_an_d": "Từ cuối năm 1959, bùng nổ mạnh mẽ và đạt đỉnh cao năm 1960",
+    "dap_an_dung": "D",
+    "giai_thich": "Sau Nghị quyết Trung ương 15 (1959) cho phép kết hợp đấu tranh chính trị với vũ trang, phong trào Đồng khởi bùng nổ dữ dội cuối 1959 – 1960."
+  },
+  {
+    "id_sukien": 37,
+    "cau_hoi": "Địa phương tiêu biểu nào ở Nam Bộ được xem là ngọn cờ đầu nổ ra cuộc Đồng khởi vào ngày 17/1/1960?",
+    "dap_an_a": "Thành phố Sài Gòn",
+    "dap_an_b": "Thị xã Quảng Trị",
+    "dap_an_c": "Ba xã Định Thủy, Phước Hiệp, Bình Khánh (huyện Mỏ Cày, tỉnh Bến Tre)",
+    "dap_an_d": "Huyện Bình Sơn (Quảng Ngãi)",
+    "dap_an_dung": "C",
+    "giai_thich": "Từ ngọn lửa Mỏ Cày (Bến Tre) dưới sự lãnh đạo của bà Nguyễn Thị Định, phong trào nhanh chóng lan khắp Nam Bộ và Tây Nguyên."
+  },
+  {
+    "id_sukien": 37,
+    "cau_hoi": "Phong trào Đồng khởi 1959–1960 nhằm phản kháng chính sách đàn áp nào của chính quyền Ngô Đình Diệm và Hoa Kỳ?",
+    "dap_an_a": "Chính sách 'Tố cộng, diệt cộng' và Đạo luật 10/59 lê máy chém khắp miền Nam",
+    "dap_an_b": "Kế hoạch Navarre của thực dân Pháp",
+    "dap_an_c": "Chiến dịch ném bom Linebacker II",
+    "dap_an_d": "Hiệp định Paris 1973",
+    "dap_an_dung": "A",
+    "giai_thich": "Chính sách khủng bố trắng, dồn dân vào khu trù mật khiến nhân dân miền Nam không thể chỉ đấu tranh hòa bình mà buộc phải vùng lên đồng khởi."
+  },
+  {
+    "id_sukien": 37,
+    "cau_hoi": "Tổ chức chính trị thống nhất nào ra đời ngày 20/12/1960 như một kết quả trực tiếp của phong trào Đồng khởi?",
+    "dap_an_a": "Mặt trận Việt Minh",
+    "dap_an_b": "Việt Nam Quốc dân Đảng",
+    "dap_an_c": "Mặt trận Dân tộc Giải phóng miền Nam Việt Nam",
+    "dap_an_d": "Chính phủ Đế quốc Việt Nam",
+    "dap_an_dung": "C",
+    "giai_thich": "Thắng lợi Đồng khởi tạo vùng giải phóng rộng lớn và dẫn tới sự ra đời của Mặt trận Dân tộc Giải phóng miền Nam Việt Nam tại Tân Lập (Tây Ninh)."
+  },
+  {
+    "id_sukien": 37,
+    "cau_hoi": "Ý nghĩa bước ngoặt của Phong trào Đồng khởi năm 1960 đối với cách mạng miền Nam là gì?",
+    "dap_an_a": "Chấm dứt hoàn toàn sự can thiệp của Mỹ ở miền Nam năm 1960",
+    "dap_an_b": "Chuyển cách mạng miền Nam từ thế giữ gìn lực lượng sang thế tiến công, làm tan rã bộ máy kìm kẹp của chính quyền Diệm ở nông thôn",
+    "dap_an_c": "Giải phóng ngay lập tức Sài Gòn vào cuối năm 1960",
+    "dap_an_d": "Xóa bỏ Hiệp định Genève năm 1954 ngay lập tức",
+    "dap_an_dung": "B",
+    "giai_thich": "Đồng khởi làm lung lay tận gốc chính quyền Ngô Đình Diệm ở nông thôn và đánh dấu thất bại bước đầu của chiến lược chiến tranh một phía."
+  },
+  {
+    "id_sukien": 38,
+    "cau_hoi": "Trận Ấp Bắc diễn ra vào ngày tháng năm nào và tại tỉnh nào ngày nay?",
+    "dap_an_a": "Ngày 18/08/1965 tại Quảng Ngãi",
+    "dap_an_b": "Ngày 02/01/1963 tại Ấp Bắc, tỉnh Mỹ Tho (nay thuộc tỉnh Tiền Giang)",
+    "dap_an_c": "Năm 1968 tại Huế",
+    "dap_an_d": "Tháng 12/1964 tại Phước Tuy (Bà Rịa – Vũng Tàu)",
+    "dap_an_dung": "B",
+    "giai_thich": "Ngày 2/1/1963, khoảng 350 chiến sĩ quân giải phóng và du kích đã kiên cường chiến đấu tại Ấp Bắc (Cai Lậy, Mỹ Tho)."
+  },
+  {
+    "id_sukien": 38,
+    "cau_hoi": "Trong Trận Ấp Bắc (1963), một tiểu đoàn quân giải phóng ít ỏi đã đánh bại cuộc hành quân càn quét của lực lượng nào?",
+    "dap_an_a": "Quân đội Nhật Bản ở Nam Bộ",
+    "dap_an_b": "Quân đội Liên hiệp Pháp từ Điện Biên Phủ",
+    "dap_an_c": "Lực lượng Quân lực Việt Nam Cộng hòa đông gấp nhiều lần có cố vấn Mỹ chỉ huy, yểm trợ bằng máy bay trực thăng và xe thiết giáp",
+    "dap_an_d": "Quân đội Xiêm tại vùng sông Tiền",
+    "dap_an_dung": "C",
+    "giai_thich": "Đối phương huy động hơn 1.400 quân cùng xe bọc thép M113 và trực thăng Mỹ nhưng vẫn bị đánh thiệt hại nặng."
+  },
+  {
+    "id_sukien": 38,
+    "cau_hoi": "Chiến thắng Ấp Bắc (1963) đã bước đầu bẻ gãy những chiến thuật hiện đại nào của Mỹ – chính quyền Sài Gòn trong 'Chiến tranh đặc biệt'?",
+    "dap_an_a": "Chiến thuật 'Trực thăng vận' và 'Thiết xa vận' (bắn rơi trực thăng và bắn cháy xe bọc thép M113)",
+    "dap_an_b": "Chiến thuật 'Tìm và diệt' quy mô lính Mỹ trực tiếp tại Vạn Tường",
+    "dap_an_c": "Chiến thuật 'Vây thành diệt viện'",
+    "dap_an_d": "Chiến thuật tập kích chiến lược B-52",
+    "dap_an_dung": "A",
+    "giai_thich": "Lần đầu tiên quân dân miền Nam chứng minh có thể đánh thắng trực thăng vận và thiết xa vận ngay giữa vùng đồng bằng sông Cửu Long."
+  },
+  {
+    "id_sukien": 38,
+    "cau_hoi": "Ý nghĩa tinh thần to lớn mà chiến thắng Ấp Bắc (1963) mở ra cho phong trào cách mạng miền Nam là gì?",
+    "dap_an_a": "Mở ra phong trào 'Thi đua Ấp Bắc, giết giặc lập công' trên toàn miền Nam, báo hiệu sự phá sản của chiến lược 'Chiến tranh đặc biệt'",
+    "dap_an_b": "Kết thúc hoàn toàn Chiến tranh Việt Nam",
+    "dap_an_c": "Buộc quân Mỹ rút toàn bộ khỏi miền Nam ngay năm 1963",
+    "dap_an_d": "Dẫn tới ký kết Hiệp định Paris ngay năm 1964",
+    "dap_an_dung": "A",
+    "giai_thich": "Sau Ấp Bắc, quân giải phóng ngày càng trưởng thành, liên tiếp mở nhiều chiến dịch tiến công quy mô lớn hơn."
+  },
+  {
+    "id_sukien": 38,
+    "cau_hoi": "Điểm nổi bật về lực lượng chiến đấu giúp quân giải phóng thắng lợi tại Ấp Bắc là sự kết hợp giữa lực lượng nào?",
+    "dap_an_a": "Chỉ dùng không quân và hải quân hạng nặng",
+    "dap_an_b": "Đội quân kỵ binh vùng núi",
+    "dap_an_c": "Bộ đội chủ lực (Tiểu đoàn 261), bộ đội địa phương và du kích xã kiên cường bám trụ công sự",
+    "dap_an_d": "Lực lượng pháo binh tầm xa từ ngoài Bắc bắn vào",
+    "dap_an_dung": "C",
+    "giai_thich": "Lực lượng vũ trang 3 thứ quân phối hợp chặt chẽ, tận dụng địa hình rạch nước, hàng cây và chiến hào phòng ngự hiệu quả."
+  },
+  {
+    "id_sukien": 39,
+    "cau_hoi": "Trận Bình Giã diễn ra vào thời gian nào và thuộc tỉnh nào (cách Sài Gòn khoảng 67 km)?",
+    "dap_an_a": "Tháng 4/1975 tại Đồng Nai",
+    "dap_an_b": "Cuối tháng 12/1964 (từ đầu 12/1964 đến đầu 1/1965) tại làng Bình Giã, tỉnh Phước Tuy (nay thuộc Bà Rịa – Vũng Tàu)",
+    "dap_an_c": "Tháng 8/1965 tại Quảng Ngãi",
+    "dap_an_d": "Tháng 1/1963 tại Mỹ Tho",
+    "dap_an_dung": "B",
+    "giai_thich": "Chiến dịch Bình Giã diễn ra từ 2/12/1964 đến 3/1/1965 với trọng tâm là loạt trận đánh tại làng Bình Giã, tỉnh Phước Tuy."
+  },
+  {
+    "id_sukien": 39,
+    "cau_hoi": "Chiến thắng Bình Giã (cuối 1964 – đầu 1965) đánh dấu bước trưởng thành mới nào của Quân Giải phóng miền Nam?",
+    "dap_an_a": "Lần đầu sử dụng tàu ngầm trên biển Đông",
+    "dap_an_b": "Đánh bại trực tiếp quân Pháp ở Điện Biên",
+    "dap_an_c": "Chỉ là trận phục kích nhỏ cấp tiểu đội",
+    "dap_an_d": "Lần đầu tiên đánh thắng trong chiến dịch tiến công quy mô trung đoàn chủ lực, tiêu diệt gọn nhiều tiểu đoàn chủ lực quân Sài Gòn",
+    "dap_an_dung": "D",
+    "giai_thich": "Tại Bình Giã, quân giải phóng chủ động làm chủ chiến trường nhiều ngày, đánh quỵ các đơn vị cơ động tinh nhuệ như Biệt động quân và Thủy quân lục chiến VNCH."
+  },
+  {
+    "id_sukien": 39,
+    "cau_hoi": "Trong Trận Bình Giã, hai lực lượng nào trực tiếp giao chiến trên chiến trường Phước Tuy?",
+    "dap_an_a": "Quân Tây Sơn và Quân Xiêm",
+    "dap_an_b": "Quân Tiền Lý và Quân Lương",
+    "dap_an_c": "Nghĩa quân Lam Sơn và Quân Minh",
+    "dap_an_d": "Quân Giải phóng miền Nam và Quân lực Việt Nam Cộng hòa",
+    "dap_an_dung": "D",
+    "giai_thich": "Quân giải phóng tiến công ấp chiến lược Bình Giã để nhử và tiêu diệt các lực lượng cơ động tiếp viện của QLVNCH."
+  },
+  {
+    "id_sukien": 39,
+    "cau_hoi": "Ý nghĩa chiến lược của chiến thắng Bình Giã (cùng Ba Gia, Đồng Xoài) vào cuối 1964 – đầu 1965 là gì?",
+    "dap_an_a": "Mở đầu phong trào Đông Du",
+    "dap_an_b": "Làm phá sản cơ bản chiến lược 'Chiến tranh đặc biệt' của Mỹ, buộc Mỹ phải chuyển sang đưa quân viễn chinh trực tiếp vào miền Nam",
+    "dap_an_c": "Chấm dứt sự tồn tại của chính quyền Sài Gòn ngay năm 1965",
+    "dap_an_d": "Giúp Pháp quay trở lại tái chiếm Nam Bộ",
+    "dap_an_dung": "B",
+    "giai_thich": "Khi quân đội Sài Gòn không tự đứng vững dù có cố vấn Mỹ, Washington buộc phải leo thang sang 'Chiến tranh cục bộ' từ năm 1965."
+  },
+  {
+    "id_sukien": 39,
+    "cau_hoi": "Địa bàn chiến dịch Bình Giã nằm ở khu vực chiến lược nào xung quanh Sài Gòn?",
+    "dap_an_a": "Đồng bằng sông Hồng",
+    "dap_an_b": "Miền Đông Nam Bộ (tỉnh Phước Tuy cũ, cách Sài Gòn khoảng 67 km)",
+    "dap_an_c": "Cực Bắc Tây Bắc",
+    "dap_an_d": "Cố đô Huế",
+    "dap_an_dung": "B",
+    "giai_thich": "Chiến thắng sát cửa ngõ Đông Nam Sài Gòn gây chấn động mạnh cho bộ máy chỉ huy Mỹ – Sài Gòn lúc bấy giờ."
+  },
+  {
+    "id_sukien": 40,
+    "cau_hoi": "Trận Vạn Tường (phía Mỹ gọi là cuộc hành quân Starlite) diễn ra vào ngày nào và tại tỉnh nào?",
+    "dap_an_a": "Ngày 02/01/1963 tại Mỹ Tho",
+    "dap_an_b": "Ngày 18/08/1965 tại thôn Vạn Tường, huyện Bình Sơn, tỉnh Quảng Ngãi",
+    "dap_an_c": "Tháng 4/1975 tại Xuân Lộc",
+    "dap_an_d": "Tháng 12/1964 tại Phước Tuy",
+    "dap_an_dung": "B",
+    "giai_thich": "Ngày 18/8/1965, lực lượng Thủy quân lục chiến Mỹ từ căn cứ Chu Lai mở cuộc hành quân Starlite đánh vào Vạn Tường (Quảng Ngãi)."
+  },
+  {
+    "id_sukien": 40,
+    "cau_hoi": "Trận Vạn Tường năm 1965 mang ý nghĩa lịch sử đặc biệt nào trong Chiến tranh Việt Nam?",
+    "dap_an_a": "Là trận đụng độ quy mô lớn đầu tiên trên bộ giữa quân đội viễn chinh Mỹ và Quân Giải phóng miền Nam",
+    "dap_an_b": "Là trận đánh cuối cùng giải phóng Sài Gòn",
+    "dap_an_c": "Là trận đánh giữa quân Pháp và Việt Minh",
+    "dap_an_d": "Là trận không chiến trên bầu trời Hà Nội",
+    "dap_an_dung": "A",
+    "giai_thich": "Đây là cuộc thử lửa trực tiếp đầu tiên khi Mỹ chuyển sang chiến lược 'Chiến tranh cục bộ' và áp dụng chiến thuật 'Tìm và diệt'."
+  },
+  {
+    "id_sukien": 40,
+    "cau_hoi": "Trong cuộc hành quân vào Vạn Tường, quân đội Mỹ thử nghiệm chiến thuật quân sự chủ lực nào (kèm pháo hạm và không quân yểm trợ)?",
+    "dap_an_a": "Chiến thuật 'Vây thành diệt viện'",
+    "dap_an_b": "Chiến thuật 'Tiên phát chế nhân'",
+    "dap_an_c": "Chiến thuật 'Tìm và diệt' (Search and Destroy)",
+    "dap_an_d": "Chiến thuật 'Đánh chắc tiến chắc'",
+    "dap_an_dung": "C",
+    "giai_thich": "Mỹ huy động hơn 5.500 quân thủy quân lục chiến cùng xe tăng, tàu chiến và máy bay hòng bao vây tiêu diệt Trung đoàn 1 quân giải phóng."
+  },
+  {
+    "id_sukien": 40,
+    "cau_hoi": "Sau trận Vạn Tường (8/1965), chiến thắng này thường được ví với trận đánh nào trước đó trong 'Chiến tranh đặc biệt'?",
+    "dap_an_a": "Được coi là 'Ấp Bắc đối với quân Mỹ', mở đầu cao trào tìm Mỹ mà đánh trên toàn miền Nam",
+    "dap_an_b": "Được coi là trận Rạch Gầm – Xoài Mút mới",
+    "dap_an_c": "Được coi là Hội nghị Diên Hồng thứ hai",
+    "dap_an_d": "Được coi là Hiệp định Genève thứ hai",
+    "dap_an_dung": "A",
+    "giai_thich": "Nếu Ấp Bắc chứng minh thắng được quân đội Sài Gòn, thì Vạn Tường chứng minh quân giải phóng hoàn toàn có khả năng đánh thắng quân viễn chinh Mỹ."
+  },
+  {
+    "id_sukien": 40,
+    "cau_hoi": "Cách đánh mưu trí giúp Trung đoàn 1 và du kích Vạn Tường hạn chế tối đa hỏa lực không quân – pháo binh áp đảo của Mỹ là gì?",
+    "dap_an_a": "Dùng toàn bộ tàu chiến đánh ở ngoài khơi",
+    "dap_an_b": "Áp sát đánh gần ('nắm thắt lưng địch mà đánh'), tận dụng hệ thống hầm hào và lũy tre làng đánh chia cắt địch",
+    "dap_an_c": "Đứng ngoài đồng trống giao chiến ban ngày",
+    "dap_an_d": "Ngừng chiến đấu hoàn toàn để chờ trời tối",
+    "dap_an_dung": "B",
+    "giai_thich": "Chiến thuật đánh gần khiến máy bay và pháo hạm Mỹ không dám bắn bừa vì sợ trúng quân mình, buộc lính Mỹ phải chịu tổn thất nặng."
+  },
+  {
+    "id_sukien": 41,
+    "cau_hoi": "Cuộc Tổng tiến công và nổi dậy Tết Mậu Thân năm 1968 diễn ra vào phạm vi chiến trường nào?",
+    "dap_an_a": "Chỉ duy nhất ở vùng rừng núi Tây Bắc",
+    "dap_an_b": "Đồng loạt trên hầu hết các đô thị, thị xã và căn cứ trọng yếu của Mỹ – VNCH ở khắp miền Nam (từ Huế, Đà Nẵng đến Sài Gòn)",
+    "dap_an_c": "Chỉ tại 3 xã thuộc tỉnh Bến Tre",
+    "dap_an_d": "Chỉ ở vùng biên giới Lạng Sơn",
+    "dap_an_dung": "B",
+    "giai_thich": "Đêm 30 rạng sáng mùng 1 Tết Mậu Thân (30–31/1/1968), quân giải phóng bất ngờ đánh thẳng vào các đô thị đầu não của đối phương."
+  },
+  {
+    "id_sukien": 41,
+    "cau_hoi": "Một trong những mục tiêu chấn động dư luận thế giới mà biệt động Sài Gòn tiến công trong đêm giao thừa Tết Mậu Thân 1968 là cơ quan nào?",
+    "dap_an_a": "Tập đoàn cứ điểm Điện Biên Phủ",
+    "dap_an_b": "Tòa Đại sứ quán Hoa Kỳ tại Sài Gòn (cùng Dinh Độc Lập, Đài Phát thanh...)",
+    "dap_an_c": "Thung lũng Phước Long",
+    "dap_an_d": "Thành cổ Quảng Trị",
+    "dap_an_dung": "B",
+    "giai_thich": "Việc chiến sĩ biệt động đánh chiếm khuôn viên Đại sứ quán Mỹ ngay giữa trung tâm Sài Gòn tạo cú sốc tâm lý lớn đối với chính giới và dân chúng Mỹ."
+  },
+  {
+    "id_sukien": 41,
+    "cau_hoi": "Ngoài Sài Gòn, trận đánh ác liệt và kéo dài nhất (gần một tháng) trong đợt 1 Tết Mậu Thân 1968 diễn ra ở thành phố nào?",
+    "dap_an_a": "Cố đô Huế",
+    "dap_an_b": "Thành phố Hải Phòng",
+    "dap_an_c": "Thị xã Buôn Ma Thuột",
+    "dap_an_d": "Thị xã Phước Long",
+    "dap_an_dung": "A",
+    "giai_thich": "Quân giải phóng làm chủ phần lớn thành phố Huế suốt 25 ngày đêm trước khi diễn ra các trận giao chiến khốc liệt tại Kinh thành và Thành nội."
+  },
+  {
+    "id_sukien": 41,
+    "cau_hoi": "Tác động chính trị – chiến lược quyết định nhất của Sự kiện Tết Mậu Thân 1968 đối với chính sách của Hoa Kỳ là gì?",
+    "dap_an_a": "Làm phá sản chiến lược 'Chiến tranh cục bộ', buộc Tổng thống Johnson tuyên bố hạn chế ném bom miền Bắc, không tái tranh cử và ngồi vào bàn đàm phán Paris",
+    "dap_an_b": "Pháp quay trở lại hỗ trợ quân đội Mỹ ở Huế",
+    "dap_an_c": "Khiến Mỹ tăng thêm 500.000 quân sang miền Nam",
+    "dap_an_d": "Dẫn tới ký ngay Hiệp định Genève năm 1968",
+    "dap_an_dung": "A",
+    "giai_thich": "Tết Mậu Thân đánh gục ý chí leo thang chiến tranh của Nhà Trắng, buộc Mỹ chuyển sang xu hướng xuống thang và 'Việt Nam hóa chiến tranh'."
+  },
+  {
+    "id_sukien": 41,
+    "cau_hoi": "Thời điểm tiến hành cuộc Tổng tiến công Tết Mậu Thân 1968 gây bất ngờ hoàn toàn cho bộ máy tình báo Mỹ vì lý do nào?",
+    "dap_an_a": "Nổ ra đúng vào dịp giao thừa Tết cổ truyền khi đối phương đang lơ là phòng bị và tin rằng đối phương không đủ sức đánh vào đô thị",
+    "dap_an_b": "Vì có quân Pháp hỗ trợ dẫn đường",
+    "dap_an_c": "Vì được thực hiện hoàn toàn bằng tàu ngầm",
+    "dap_an_d": "Vì chiến dịch chỉ kéo dài 1 ngày tại một tỉnh duy nhất",
+    "dap_an_dung": "A",
+    "giai_thich": "Yếu tố bất ngờ về thời gian (Tết Nguyên đán) và không gian (đánh thẳng vào đô thị) đã vô hiệu hóa phần lớn kế hoạch phòng thủ của địch."
+  },
+  {
+    "id_sukien": 42,
+    "cau_hoi": "Trận chiến bảo vệ Thành cổ Quảng Trị năm 1972 diễn ra ác liệt trong suốt bao nhiêu ngày đêm?",
+    "dap_an_a": "12 ngày đêm",
+    "dap_an_b": "81 ngày đêm (từ 28/6 đến 16/9/1972)",
+    "dap_an_c": "5 ngày đêm",
+    "dap_an_d": "56 ngày đêm",
+    "dap_an_dung": "B",
+    "giai_thich": "Cuộc chiến đấu tại thị xã và Thành cổ Quảng Trị mùa hè đỏ lửa 1972 kéo dài suốt 81 ngày đêm dưới mưa bom bão đạn."
+  },
+  {
+    "id_sukien": 42,
+    "cau_hoi": "Trận Thành cổ Quảng Trị năm 1972 nằm trong chiến dịch tiến công chiến lược lớn nào của quân dân ta?",
+    "dap_an_a": "Tổng tiến công Tết Mậu Thân 1968",
+    "dap_an_b": "Chiến dịch Hồ Chí Minh 1975",
+    "dap_an_c": "Chiến dịch Biên giới 1950",
+    "dap_an_d": "Cuộc Tiến công chiến lược Xuân – Hè năm 1972",
+    "dap_an_dung": "D",
+    "giai_thich": "Sau khi ta giải phóng Quảng Trị mùa xuân 1972, Mỹ – VNCH dốc toàn lực phản kích tái chiếm Thành cổ, tạo nên cuộc đối đầu khốc liệt suốt mùa hè."
+  },
+  {
+    "id_sukien": 42,
+    "cau_hoi": "Dòng sông nào chảy sát cạnh Thành cổ Quảng Trị đã trở thành tuyến chi viện sinh tử đầy hy sinh cho bộ đội chốt giữ thành cổ năm 1972?",
+    "dap_an_a": "Sông Tiền",
+    "dap_an_b": "Sông Hương",
+    "dap_an_c": "Sông Bạch Đằng",
+    "dap_an_d": "Sông Thạch Hãn",
+    "dap_an_dung": "D",
+    "giai_thich": "Hàng nghìn chiến sĩ đã vượt sông Thạch Hãn trong đêm dưới hỏa lực pháo kích dày đặc để vào tiếp tế và giữ từng tấc đất Thành cổ."
+  },
+  {
+    "id_sukien": 42,
+    "cau_hoi": "Mức độ khốc liệt tại Thành cổ Quảng Trị năm 1972 gắn với yếu tố hỏa lực nào của phía Mỹ và VNCH?",
+    "dap_an_a": "Chỉ dùng cung tên và giáo mác giáp lá cà",
+    "dap_an_b": "Diễn ra hoàn toàn bằng thương thuyết hòa bình không nổ súng",
+    "dap_an_c": "Không có sự tham gia của không quân hay pháo hạm",
+    "dap_an_d": "Hứng chịu hàng trăm nghìn tấn bom đạn (tương đương sức công phá của nhiều quả bom nguyên tử) trong một diện tích thành cổ nhỏ hẹp",
+    "dap_an_dung": "D",
+    "giai_thich": "Không quân Mỹ (kể cả B-52), pháo hạm Hạm đội 7 và pháo binh trút xuống Thành cổ khối lượng bom đạn khổng lồ san phẳng hầu hết công trình."
+  },
+  {
+    "id_sukien": 42,
+    "cau_hoi": "Ý nghĩa ngoại giao – chính trị quan trọng nhất của 81 ngày đêm giữ vững Thành cổ Quảng Trị đối với cục diện năm 1972 là gì?",
+    "dap_an_a": "Buộc Pháp phải rút khỏi Quảng Trị",
+    "dap_an_b": "Góp phần quan trọng tạo thế áp lực trên bàn đàm phán Paris và chứng minh sức mạnh ý chí đánh bại chiến lược 'Việt Nam hóa chiến tranh'",
+    "dap_an_c": "Giải phóng trực tiếp Sài Gòn ngay trong năm 1972",
+    "dap_an_d": "Kết thúc ngay lập tức không chiến Linebacker II",
+    "dap_an_dung": "B",
+    "giai_thich": "Cuộc chiến đấu kiên cường của quân dân ta tại Quảng Trị góp phần xoay chuyển cục diện đấu tranh ngoại giao dẫn tới Hiệp định Paris 1973."
+  },
+  {
+    "id_sukien": 45,
+    "cau_hoi": "Chiến dịch Đường 14 – Phước Long diễn ra vào khoảng thời gian nào?",
+    "dap_an_a": "Từ 04/03 đến 24/03/1975",
+    "dap_an_b": "Tháng 12/1972",
+    "dap_an_c": "Từ 26/04 đến 30/04/1975",
+    "dap_an_d": "Từ đêm 13/12/1974 đến ngày 06/01/1975",
+    "dap_an_dung": "D",
+    "giai_thich": "Quân Giải phóng miền Nam tiến công tuyến Đường 14 và giải phóng hoàn toàn tỉnh lỵ Phước Long ngày 6/1/1975."
+  },
+  {
+    "id_sukien": 45,
+    "cau_hoi": "Tỉnh Phước Long (giải phóng ngày 6/1/1975) giữ vị trí đặc biệt nào trong lịch sử chiến tranh chống Mỹ giai đoạn cuối?",
+    "dap_an_a": "Là tỉnh đầu tiên ở miền Nam được giải phóng hoàn toàn trong giai đoạn chuẩn bị cho Tổng tiến công 1975",
+    "dap_an_b": "Là tỉnh cuối cùng được giải phóng sau ngày 30/4/1975",
+    "dap_an_c": "Là nơi đặt Đại sứ quán Mỹ",
+    "dap_an_d": "Là nơi diễn ra Hội nghị Genève 1954",
+    "dap_an_dung": "A",
+    "giai_thich": "Phước Long nằm sát miền Đông Nam Bộ (chỉ cách Sài Gòn khoảng 120 km), trở thành tỉnh đầu tiên của miền Nam hoàn toàn giải phóng."
+  },
+  {
+    "id_sukien": 45,
+    "cau_hoi": "Chiến thắng Đường 14 – Phước Long được Bộ Chính trị xem có ý nghĩa như một trận đánh gì đối với kế hoạch giải phóng miền Nam?",
+    "dap_an_a": "Trận 'trinh sát chiến lược' nhằm thăm dò khả năng phản ứng của Quân lực VNCH và thái độ can thiệp trở lại của Hoa Kỳ",
+    "dap_an_b": "Trận đánh nhằm kéo dài chiến tranh thêm 10 năm",
+    "dap_an_c": "Trận phòng ngự bị động ở miền Bắc",
+    "dap_an_d": "Trận hải chiến trên vịnh Bắc Bộ",
+    "dap_an_dung": "A",
+    "giai_thich": "Thông qua phản ứng sau khi mất Phước Long, Bộ Chính trị đánh giá chính xác thực lực yếu kém của đối phương và khả năng Mỹ khó can thiệp quân sự trở lại."
+  },
+  {
+    "id_sukien": 45,
+    "cau_hoi": "Phản ứng thực tế của chính quyền Mỹ và Quân lực VNCH sau khi mất hoàn toàn tỉnh Phước Long (1/1975) cho thấy điều gì?",
+    "dap_an_a": "Chính quyền Sài Gòn phản công giải phóng lại Đường 14 sau 2 ngày",
+    "dap_an_b": "Mỹ lập tức điều B-52 ném bom lại Hà Nội và đưa 20 vạn quân vào Sài Gòn",
+    "dap_an_c": "Quân lực VNCH không còn đủ sức phản kích chiếm lại tỉnh đã mất và Mỹ cũng không can thiệp quân sự trở lại",
+    "dap_an_d": "Liên Hợp Quốc điều quân tiếp quản Phước Long",
+    "dap_an_dung": "C",
+    "giai_thich": "Mỹ chỉ phản ứng chiếu lệ về ngoại giao; đây là cơ sở thực tiễn vững chắc để Bộ Chính trị hạ quyết tâm giải phóng miền Nam trong năm 1975."
+  },
+  {
+    "id_sukien": 45,
+    "cau_hoi": "Địa bàn tỉnh Phước Long cũ hiện nay thuộc địa phận tỉnh nào của Việt Nam?",
+    "dap_an_a": "Tỉnh Bình Phước (nay thuộc vùng Đông Nam Bộ)",
+    "dap_an_b": "Tỉnh Đắk Lắk",
+    "dap_an_c": "Tỉnh Quảng Trị",
+    "dap_an_d": "Tỉnh Tiền Giang",
+    "dap_an_dung": "A",
+    "giai_thich": "Khu vực Phước Long (cùng tuyến Đường 14) nay nằm trên địa bàn tỉnh Bình Phước ở Đông Nam Bộ."
+  },
+  {
+    "id_sukien": 46,
+    "cau_hoi": "Chiến dịch Tây Nguyên (mật danh Chiến dịch 275) – chiến dịch mở màn Tổng tiến công mùa Xuân 1975 – diễn ra vào thời gian nào?",
+    "dap_an_a": "Từ ngày 04/03 đến ngày 24/03/1975",
+    "dap_an_b": "Từ 05/03 đến 29/03/1975",
+    "dap_an_c": "Từ 26/04 đến 30/04/1975",
+    "dap_an_d": "Từ 13/12/1974 đến 06/01/1975",
+    "dap_an_dung": "A",
+    "giai_thich": "Chiến dịch Tây Nguyên bắt đầu từ ngày 4/3/1975 bằng đòn cắt giao thông và kết thúc thắng lợi hoàn toàn ngày 24/3/1975."
+  },
+  {
+    "id_sukien": 46,
+    "cau_hoi": "Trận đánh then chốt 'điểm huyệt' mở màn bẻ gãy toàn bộ hệ thống phòng thủ Tây Nguyên của đối phương là việc quân ta đánh chiếm thị xã nào ngày 10/3/1975?",
+    "dap_an_a": "Thành phố Kon Tum",
+    "dap_an_b": "Thị xã Pleiku",
+    "dap_an_c": "Thành phố Đà Lạt",
+    "dap_an_d": "Thị xã Buôn Ma Thuột",
+    "dap_an_dung": "D",
+    "giai_thich": "Trong khi địch phán đoán ta đánh Kon Tum – Pleiku, quân giải phóng bất ngờ tập trung lực lượng đánh thẳng vào Buôn Ma Thuột (10–11/3/1975)."
+  },
+  {
+    "id_sukien": 46,
+    "cau_hoi": "Vì sao Bộ Tư lệnh chiến dịch Tây Nguyên chọn thị xã Buôn Ma Thuột làm mục tiêu tiến công quyết định dù đối phương tập trung quân ở Bắc Tây Nguyên?",
+    "dap_an_a": "Vì Buôn Ma Thuột nằm ngay sát bờ biển",
+    "dap_an_b": "Vì Buôn Ma Thuột là vị trí trung tâm quan trọng về chiến lược nhưng lực lượng phòng thủ của địch tại đây tương đối mỏng và bất ngờ",
+    "dap_an_c": "Vì Đường số 7 nối liền trực tiếp với Hà Nội",
+    "dap_an_d": "Vì tại Buôn Ma Thuột không có quân đối phương đóng giữ",
+    "dap_an_dung": "B",
+    "giai_thich": "Nhờ nghi binh tài tình ở Bắc Tây Nguyên, quân ta giữ được yếu tố bất ngờ tuyệt đối khi tiến công Buôn Ma Thuột."
+  },
+  {
+    "id_sukien": 46,
+    "cau_hoi": "Sau khi mất Buôn Ma Thuột và phản kích bất thành, quyết định sai lầm nào của Tổng thống Nguyễn Văn Thiệu khiến Quân đoàn II VNCH bị tiêu diệt trên Đường số 7?",
+    "dap_an_a": "Điều toàn bộ Hạm đội 7 Mỹ lên Tây Nguyên",
+    "dap_an_b": "Ra lệnh rút bỏ toàn bộ Tây Nguyên về giữ duyên hải theo Đường số 7 (tạo ra cuộc tháo chạy hỗn loạn ở Cheo Reo – Phú Bổn)",
+    "dap_an_c": "Ký lệnh đầu hàng ngay ngày 11/3/1975",
+    "dap_an_d": "Chuyển thủ đô về Pleiku",
+    "dap_an_dung": "B",
+    "giai_thich": "Lệnh rút quân vội vã theo Đường số 7 bị quân giải phóng chặn đánh tơi bời, dẫn đến sự tan rã hoàn toàn của Quân đoàn II đối phương."
+  },
+  {
+    "id_sukien": 46,
+    "cau_hoi": "Thắng lợi giòn giã của Chiến dịch Tây Nguyên (3/1975) đã tạo bước chuyển cục diện gì cho Tổng tiến công mùa Xuân 1975?",
+    "dap_an_a": "Chấm dứt chiến tranh mà không cần đánh Huế – Đà Nẵng và Sài Gòn",
+    "dap_an_b": "Buộc quân giải phóng rút về giữ Phước Long",
+    "dap_an_c": "Đưa cuộc kháng chiến từ tiến công chiến lược ở một địa bàn phát triển nhanh chóng thành Tổng tiến công chiến lược trên toàn miền Nam",
+    "dap_an_d": "Kéo dài chiến tranh thêm đến năm 1976",
+    "dap_an_dung": "C",
+    "giai_thich": "Ngay sau thắng lợi Tây Nguyên, Bộ Chính trị hạ quyết tâm giải phóng miền Nam ngay trong năm 1975 (trước mùa mưa)."
+  },
+  {
+    "id_sukien": 47,
+    "cau_hoi": "Chiến dịch Huế – Đà Nẵng diễn ra trong khoảng thời gian nào ngay nối tiếp sau khi Chiến dịch Tây Nguyên mở màn?",
+    "dap_an_a": "Từ 04/03 đến 24/03/1975",
+    "dap_an_b": "Từ 26/04 đến 30/04/1975",
+    "dap_an_c": "Từ 09/04 đến 20/04/1975",
+    "dap_an_d": "Từ ngày 05/03 đến ngày 29/03/1975",
+    "dap_an_dung": "D",
+    "giai_thich": "Chiến dịch giải phóng Trị – Thiên Huế và thành phố Đà Nẵng diễn ra thần tốc từ 5/3 đến 29/3/1975."
+  },
+  {
+    "id_sukien": 47,
+    "cau_hoi": "Hai thành phố lớn trọng yếu miền Trung lần lượt được giải phóng vào ngày 26/3 và 29/3 năm 1975 là những nơi nào?",
+    "dap_an_a": "Xuân Lộc và Sài Gòn",
+    "dap_an_b": "Quy Nhơn và Nha Trang",
+    "dap_an_c": "Thành phố Huế (26/3/1975) và thành phố Đà Nẵng (29/3/1975)",
+    "dap_an_d": "Buôn Ma Thuột và Pleiku",
+    "dap_an_dung": "C",
+    "giai_thich": "Chỉ trong 3 ngày sau khi giải phóng Huế (26/3), các cánh quân giải phóng đã tiến công hợp vây giải phóng căn cứ liên hợp quân sự lớn nhất miền Trung là Đà Nẵng (29/3)."
+  },
+  {
+    "id_sukien": 47,
+    "cau_hoi": "Trước khi quân giải phóng tiến công thẳng vào Đà Nẵng cuối tháng 3/1975, lực lượng nào của Quân lực VNCH tại Vùng I chiến thuật đã rơi vào thế bị bao vây cô lập?",
+    "dap_an_a": "Quân đoàn IV ở đồng bằng sông Cửu Long",
+    "dap_an_b": "Quân đoàn I của Quân lực VNCH tại khu vực Trị – Thiên – Quảng Đà",
+    "dap_an_c": "Quân đoàn II ở Tây Nguyên",
+    "dap_an_d": "Lực lượng Lê dương Pháp",
+    "dap_an_dung": "B",
+    "giai_thich": "Với hai chiến dịch phối hợp cắt đứt Đường số 1 và đèo Hải Vân, hơn 10 vạn quân thuộc Quân đoàn I đối phương ở Đà Nẵng bị cô lập và tan rã."
+  },
+  {
+    "id_sukien": 47,
+    "cau_hoi": "Yếu tố chỉ đạo táo bạo nào giúp ta giải phóng thành phố Đà Nẵng chỉ trong thời gian ngắn kỷ lục (cuối tháng 3/1975)?",
+    "dap_an_a": "Chờ thêm 3 tháng để củng cố hậu cần ngoài Quảng Trị",
+    "dap_an_b": "Kịp thời nắm thời cơ thần tốc đánh thẳng từ nhiều hướng vào nội thành không để địch kịp co cụm hay rút chạy có tổ chức",
+    "dap_an_c": "Thương lượng hòa bình với tướng Ngô Quang Trưởng để đổi lấy Huế",
+    "dap_an_d": "Tập trung toàn bộ quân vào đánh riêng Xuân Lộc trước",
+    "dap_an_dung": "B",
+    "giai_thich": "Phối hợp chặt chẽ giữa các cánh quân chủ lực Quân đoàn 2, Quân khu V và nổi dậy tại chỗ đã đánh tan lực lượng lớn đối phương ở Đà Nẵng."
+  },
+  {
+    "id_sukien": 47,
+    "cau_hoi": "Thắng lợi của Chiến dịch Huế – Đà Nẵng (29/3/1975) cùng Tây Nguyên đã mở đường trực tiếp cho quyết định chiến lược nào ngay sau đó?",
+    "dap_an_a": "Dừng tiến quân tại đèo Hải Vân để đàm phán",
+    "dap_an_b": "Huy động toàn bộ lực lượng thần tốc tiến vào Nam mở Chiến dịch Hồ Chí Minh giải phóng Sài Gòn – Gia Định",
+    "dap_an_c": "Ký lại Hiệp định Genève",
+    "dap_an_d": "Chuyển lực lượng sang phòng ngự miền Bắc",
+    "dap_an_dung": "B",
+    "giai_thich": "Giải phóng toàn bộ miền Trung xóa sổ Quân đoàn I & II của đối phương, tạo thế áp đảo tuyệt đối để giải phóng Sài Gòn trong tháng 4/1975."
+  },
+  {
+    "id_sukien": 48,
+    "cau_hoi": "Trận Xuân Lộc (Long Khánh) diễn ra vào thời gian nào trước khi mở màn Chiến dịch Hồ Chí Minh?",
+    "dap_an_a": "Từ 04/03 đến 24/03/1975",
+    "dap_an_b": "Từ ngày 09/04 đến ngày 20–21/04/1975",
+    "dap_an_c": "Từ 26/04 đến 30/04/1975",
+    "dap_an_d": "Tháng 1/1975",
+    "dap_an_dung": "B",
+    "giai_thich": "Cuộc chiến đấu giằng co ác liệt kéo dài 12 ngày đêm (9–21/4/1975) nhằm chọc thủng tuyến phòng ngự trọng yếu phía Đông Sài Gòn."
+  },
+  {
+    "id_sukien": 48,
+    "cau_hoi": "Vì sao tuyến phòng thủ Xuân Lộc (Long Khánh, Đồng Nai) được chính quyền Sài Gòn xem là 'cánh cửa thép' bằng mọi giá phải giữ?",
+    "dap_an_a": "Vì là nơi đóng quân của Bộ Tư lệnh Hạm đội 7 Mỹ",
+    "dap_an_b": "Vì nằm ở cực Bắc miền Trung giáp sông Bến Hải",
+    "dap_an_c": "Vì là chốt chặn chiến lược cuối cùng án ngữ cửa ngõ phía Đông – Đông Bắc bảo vệ trực tiếp Biên Hòa và Sài Gòn",
+    "dap_an_d": "Vì là thủ phủ vùng đồng bằng sông Cửu Long",
+    "dap_an_dung": "C",
+    "giai_thich": "Mất Xuân Lộc đồng nghĩa với việc tuyến phòng thủ vòng ngoài của Sài Gòn vỡ tung, đường tiến công của quân giải phóng vào Biên Hòa – Sài Gòn rộng mở."
+  },
+  {
+    "id_sukien": 48,
+    "cau_hoi": "Sư đoàn chủ lực nào của Quân lực Việt Nam Cộng hòa do Lê Minh Đảo chỉ huy đã tử thủ tại tuyến Xuân Lộc trong tháng 4/1975?",
+    "dap_an_a": "Binh đoàn Castries",
+    "dap_an_b": "Sư đoàn 18 Bộ binh (cùng lực lượng tăng viện Lữ đoàn Dù 1, thiết giáp...)",
+    "dap_an_c": "Quân đoàn I ở Đà Nẵng",
+    "dap_an_d": "Sư đoàn 3 Thủy quân lục chiến Mỹ",
+    "dap_an_dung": "B",
+    "giai_thich": "Sư đoàn 18 QLVNCH được tăng viện tối đa hỏa lực không quân (kể cả bom CBU-55) để cố giữ Xuân Lộc."
+  },
+  {
+    "id_sukien": 48,
+    "cau_hoi": "Chiến thuật hợp lý nào giúp Quân đoàn 4 và lực lượng Quân giải phóng phá vỡ thế tử thủ kiên cố của địch tại Xuân Lộc?",
+    "dap_an_a": "Rút quân bỏ qua hoàn toàn mặt trận miền Đông",
+    "dap_an_b": "Chuyển từ đánh trực diện vào thị xã sang tiến công các vùng ngoại vi, bao vây cô lập và cắt đứt tuyến tiếp tế từ Biên Hòa – Trảng Bom",
+    "dap_an_c": "Ngừng chiến đấu chờ đối phương tự rút sau 6 tháng",
+    "dap_an_d": "Chỉ dùng pháo binh bắn từ ngoài biển Vũng Tàu",
+    "dap_an_dung": "B",
+    "giai_thich": "Khi bị đánh chiếm ngã ba Dầu Giây và cắt rời hoàn toàn đường tiếp tế, đối phương tại Xuân Lộc buộc phải tháo chạy trong đêm 20/4/1975."
+  },
+  {
+    "id_sukien": 48,
+    "cau_hoi": "Hệ quả chính trị trực tiếp diễn ra tại Sài Gòn ngay sau khi 'cánh cửa thép' Xuân Lộc thất thủ (ngày 21/4/1975) là gì?",
+    "dap_an_a": "Hiệp định Paris được tái ký kết",
+    "dap_an_b": "Mỹ đưa 10 vạn quân đổ bộ vào Long Khánh",
+    "dap_an_c": "Tổng thống Việt Nam Cộng hòa Nguyễn Văn Thiệu tuyên bố từ chức (21/4/1975) và tuyến phòng thủ Sài Gòn rung chuyển trước Chiến dịch Hồ Chí Minh",
+    "dap_an_d": "Chính quyền Sài Gòn phản công chiếm lại Tây Nguyên",
+    "dap_an_dung": "C",
+    "giai_thich": "Tối 21/4/1975, cùng ngày Xuân Lộc được giải phóng, Nguyễn Văn Thiệu phải từ chức, đẩy chế độ Sài Gòn tới ngưỡng sụp đổ hoàn toàn."
+  },
+  {
+    "id_sukien": 82,
+    "cau_hoi": "Cuộc Chiến tranh Pháp – Đại Nam (Pháp xâm lược Việt Nam thời nhà Nguyễn) diễn ra trong giai đoạn nào?",
+    "dap_an_a": "Từ năm 1945 đến năm 1954",
+    "dap_an_b": "Từ năm 1885 đến năm 1945",
+    "dap_an_c": "Từ năm 1778 đến năm 1802",
+    "dap_an_d": "Từ năm 1858 đến năm 1884",
+    "dap_an_dung": "D",
+    "giai_thich": "Cuộc chiến bắt đầu khi liên quân Pháp – Tây Ban Nha nổ súng đánh Đà Nẵng tháng 8–9/1858 và kết thúc bằng Hòa ước Patenôtre năm 1884."
+  },
+  {
+    "id_sukien": 82,
+    "cau_hoi": "Địa điểm đầu tiên bị liên quân Pháp – Tây Ban Nha nổ súng tấn công mở màn cuộc xâm lược Đại Nam năm 1858 là ở đâu?",
+    "dap_an_a": "Cửa biển Thuận An (Huế)",
+    "dap_an_b": "Bán đảo Sơn Trà – cửa biển Đà Nẵng",
+    "dap_an_c": "Thành Hà Nội",
+    "dap_an_d": "Gia Định (Sài Gòn)",
+    "dap_an_dung": "B",
+    "giai_thich": "Pháp chọn Đà Nẵng làm bàn đạp tiến đánh kinh đô Huế, nhưng vấp phải phòng tuyến kiên cường do Nguyễn Tri Phương chỉ huy nên phải chuyển hướng vào Gia Định."
+  },
+  {
+    "id_sukien": 82,
+    "cau_hoi": "Sau Đà Nẵng không thành, triều đình nhà Nguyễn đã buộc phải ký hòa ước nào năm 1862 nhượng 3 tỉnh miền Đông Nam Kỳ cho Pháp?",
+    "dap_an_a": "Hiệp ước Nhâm Tuất (1862)",
+    "dap_an_b": "Hiệp ước Harmand (1883)",
+    "dap_an_c": "Hiệp ước Giáp Tuất (1874)",
+    "dap_an_d": "Hiệp ước Patenôtre (1884)",
+    "dap_an_dung": "A",
+    "giai_thich": "Ngày 5/6/1862, triều Nguyễn ký Hiệp ước Nhâm Tuất nhường Gia Định, Định Tường, Biên Hòa và Côn Lôn cho Pháp trước khi Pháp chiếm nốt 3 tỉnh miền Tây năm 1867."
+  },
+  {
+    "id_sukien": 82,
+    "cau_hoi": "Hai chiến thắng Cầu Giấy nổi tiếng làm tiêu diệt tướng Pháp Francis Garnier (1873) và Henri Rivière (1883) gắn liền với lực lượng nào phối hợp cùng quân triều đình ở Bắc Kỳ?",
+    "dap_an_a": "Quân dân Bắc Kỳ (do Hoàng Tá Viêm chỉ huy) phối hợp với quân Cờ Đen của Lưu Vĩnh Phúc",
+    "dap_an_b": "Đội Việt Nam Tuyên truyền Giải phóng quân",
+    "dap_an_c": "Quân Tây Sơn của Quang Trung",
+    "dap_an_d": "Việt Nam Quốc dân Đảng",
+    "dap_an_dung": "A",
+    "giai_thich": "Cả hai lần Pháp đánh chiếm thành Hà Nội (1873 và 1882–1883), chỉ huy Pháp đều bị phục kích tiêu diệt tại Cầu Giấy."
+  },
+  {
+    "id_sukien": 82,
+    "cau_hoi": "Bản hiệp ước cuối cùng năm 1884 đánh dấu việc triều đình nhà Nguyễn chính thức thừa nhận quyền bảo hộ của thực dân Pháp trên toàn cõi Việt Nam là gì?",
+    "dap_an_a": "Hiệp ước Nhâm Tuất (1862)",
+    "dap_an_b": "Hiệp định Sơ bộ (1946)",
+    "dap_an_c": "Hiệp ước Patenôtre (ngày 6/6/1884)",
+    "dap_an_d": "Hiệp định Genève (1954)",
+    "dap_an_dung": "C",
+    "giai_thich": "Hiệp ước Patenôtre chia Việt Nam thành ba chế độ (Nam Kỳ thuộc địa, Bắc Kỳ và Trung Kỳ bảo hộ), chính thức khởi đầu thời kỳ Pháp thuộc."
+  },
+  {
+    "id_sukien": 660,
+    "cau_hoi": "Cuộc Chiến tranh biên giới Việt – Trung năm 1979 nổ ra vào ngày tháng năm nào?",
+    "dap_an_a": "Ngày 07 tháng 01 năm 1979",
+    "dap_an_b": "Ngày 18 tháng 12 năm 1986",
+    "dap_an_c": "Ngày 17 tháng 02 năm 1979",
+    "dap_an_d": "Ngày 30 tháng 04 năm 1975",
+    "dap_an_dung": "C",
+    "giai_thich": "Rạng sáng ngày 17/2/1979 (21 tháng Giêng năm Kỷ Mùi), quân đội Trung Quốc đồng loạt tấn công trên toàn tuyến biên giới phía Bắc Việt Nam."
+  },
+  {
+    "id_sukien": 660,
+    "cau_hoi": "Phạm vi mặt trận trực tiếp bị tấn công trong Chiến tranh biên giới phía Bắc tháng 2/1979 gồm khu vực nào?",
+    "dap_an_a": "Khu vực đồng bằng sông Cửu Long",
+    "dap_an_b": "Chỉ duy nhất tỉnh Quảng Trị",
+    "dap_an_c": "Toàn tuyến biên giới Việt – Trung gồm 6 tỉnh phía Bắc (Quảng Ninh, Lạng Sơn, Cao Bằng, Hà Tuyên, Hoàng Liên Sơn, Lai Châu)",
+    "dap_an_d": "Chỉ riêng khu vực đảo Phú Quốc",
+    "dap_an_dung": "C",
+    "giai_thich": "Giao tranh khốc liệt diễn ra dọc biên giới từ Quảng Ninh tới Lai Châu, nổi bật nhất tại các hướng Lạng Sơn, Cao Bằng và Lào Cai (Hoàng Liên Sơn)."
+  },
+  {
+    "id_sukien": 660,
+    "cau_hoi": "Ở giai đoạn đầu (2/1979), lực lượng nào của Việt Nam đã chiến đấu ngoan cường chặn bước tiến của đối phương trong khi phần lớn quân chủ lực tinh nhuệ đang ở chiến trường khác?",
+    "dap_an_a": "Bộ đội địa phương, Công an nhân dân vũ trang (Biên phòng) và dân quân tự vệ 6 tỉnh biên giới cùng một số đơn vị Quân khu 1, 2",
+    "dap_an_b": "Chỉ có lực lượng hải quân ngoài khơi",
+    "dap_an_c": "Quân đội Liên minh châu Âu",
+    "dap_an_d": "Lực lượng pháo binh triều Nguyễn",
+    "dap_an_dung": "A",
+    "giai_thich": "Bộ đội biên phòng, dân quân và bộ đội địa phương đã cầm cự kiên cường gây thiệt hại nặng cho quân tiến công trong lúc các quân đoàn chủ lực cơ động lên phía Bắc."
+  },
+  {
+    "id_sukien": 660,
+    "cau_hoi": "Sau khoảng gần một tháng chiến sự khốc liệt và trước sự phản công, tổng động viên của Việt Nam, diễn biến tiếp theo vào tháng 3/1979 là gì?",
+    "dap_an_a": "Ngày 5/3/1979 Việt Nam ra lệnh Tổng động viên; cùng ngày phía Trung Quốc tuyên bố hoàn thành chiến dịch và bắt đầu rút quân khỏi biên giới",
+    "dap_an_b": "Quân Trung Quốc tiến vào đóng tại Sài Gòn năm 1979",
+    "dap_an_c": "Hai nước lập tức mở đường bay dân dụng thẳng trong tháng 3/1979",
+    "dap_an_d": "Chiến sự chấm dứt hoàn toàn xung đột biên giới ngay trong tuần đầu tiên mà không có thương vong",
+    "dap_an_dung": "A",
+    "giai_thich": "Từ ngày 5/3 đến khoảng giữa tháng 3/1979, đại quân Trung Quốc rút dần về bên kia biên giới tuy xung đột cục bộ tại một số điểm cao vẫn kéo dài trong thập niên 1980."
+  },
+  {
+    "id_sukien": 660,
+    "cau_hoi": "Tác động lớn về mặt kinh tế – xã hội và an ninh của cuộc chiến biên giới 1979 đối với Việt Nam thời kỳ 1979–1986 là gì?",
+    "dap_an_a": "Giúp kinh tế vùng biên giới bùng nổ ngay lập tức năm 1980",
+    "dap_an_b": "Khiến Việt Nam chấm dứt ngay công cuộc Đổi Mới",
+    "dap_an_c": "Gây tàn phá nặng nề các thị xã, cơ sở hạ tầng biên giới phía Bắc và buộc đất nước phải duy trì trạng thái sẵn sàng chiến đấu cao kéo dài giữa lúc tái thiết sau chiến tranh",
+    "dap_an_d": "Làm thay đổi kinh đô từ Hà Nội về Huế",
+    "dap_an_dung": "C",
+    "giai_thich": "Các thị xã Lạng Sơn, Cao Bằng, Lào Cai bị tàn phá nghiêm trọng; Việt Nam vừa phải giữ vững chủ quyền biên giới vừa khắc phục khó khăn kinh tế thời hậu chiến."
+  },
+  {
+    "id_sukien": 686,
+    "cau_hoi": "Cuộc Chiến tranh Tần – Việt (khi nhà Tần mở rộng lãnh thổ xuống phía Nam sau khi thống nhất Trung Quốc) diễn ra vào khoảng thời gian nào?",
+    "dap_an_a": "Từ năm 40 đến năm 43 SCN",
+    "dap_an_b": "Từ năm 221 TCN đến năm 214 TCN (cuối thế kỷ III TCN)",
+    "dap_an_c": "Từ năm 111 TCN đến năm 39 SCN",
+    "dap_an_d": "Từ năm 545 đến năm 550 SCN",
+    "dap_an_dung": "B",
+    "giai_thich": "Ngay sau khi Tần Thủy Hoàng thống nhất sáu nước (221 TCN), nhà Tần huy động đại quân tiến đánh các bộ tộc Bách Việt ở Lĩnh Nam."
+  },
+  {
+    "id_sukien": 686,
+    "cau_hoi": "Trong cuộc chiến chống quân Tần, lực lượng nào là đối thủ của quân đội nhà Tần ở vùng Hoa Nam và Bắc Bộ Việt Nam cổ?",
+    "dap_an_a": "Quân đội nhà Trần",
+    "dap_an_b": "Quân nhà Lý ở Thăng Long",
+    "dap_an_c": "Liên quân Chiêm – Khmer",
+    "dap_an_d": "Các bộ tộc Bách Việt (gồm Tây Âu và Lạc Việt)",
+    "dap_an_dung": "D",
+    "giai_thich": "Người Bách Việt (trong đó có Tây Âu ở vùng Đông Bắc Bắc Bộ – Quảng Tây và Lạc Việt ở đồng bằng Bắc Bộ) đã kháng chiến bền bỉ nhiều năm."
+  },
+  {
+    "id_sukien": 686,
+    "cau_hoi": "Vị tướng chủ soái nào của nhà Tần đã tử trận khi vấp phải lối đánh phục kích ban đêm của người Tây Âu – Lạc Việt?",
+    "dap_an_a": "Mã Viện",
+    "dap_an_b": "Đồ Thư",
+    "dap_an_c": "Triệu Đà",
+    "dap_an_d": "Tô Định",
+    "dap_an_dung": "B",
+    "giai_thich": "Sử sách (Hoài Nam Tử) ghi lại rằng tướng Tần Đồ Thư chỉ huy 50 vạn quân bị người Việt dùng chiến thuật rút vào rừng núi, đánh đêm giết chết."
+  },
+  {
+    "id_sukien": 686,
+    "cau_hoi": "Theo sử cũ, trong chiến tranh Tần – Việt, thủ lĩnh nào của người Tây Âu được tôn vinh là người anh hùng hy sinh trong giai đoạn đầu kháng Tần?",
+    "dap_an_a": "Khúc Thừa Dụ",
+    "dap_an_b": "Mai Thúc Loan",
+    "dap_an_c": "Lý Bí",
+    "dap_an_d": "Dịch Hu Tống",
+    "dap_an_dung": "D",
+    "giai_thich": "Quân Tần từng giết được thủ lĩnh Tây Âu là Dịch Hu Tống, nhưng người Việt không chịu khuất phục mà bầu người tài giỏi tiếp tục phản công."
+  },
+  {
+    "id_sukien": 686,
+    "cau_hoi": "Kháng chiến chống Tần thắng lợi ở vùng Tây Âu – Lạc Việt đã dẫn tới hệ quả lịch sử trọng đại nào sau đó?",
+    "dap_an_a": "Mở đầu triều đại nhà Đinh",
+    "dap_an_b": "Nhà Tần cai trị trực tiếp vùng đồng bằng Bắc Bộ suốt 500 năm",
+    "dap_an_c": "Thúc đẩy sự liên kết giữa Tây Âu và Lạc Việt dưới sự lãnh đạo của Thục Phán, lập nên nhà nước Âu Lạc kiên cường",
+    "dap_an_d": "Chấm dứt thời kỳ nhà Hồ ở Đại Ngu",
+    "dap_an_dung": "C",
+    "giai_thich": "Chính cuộc kháng chiến chống Tần là chất xúc tác hợp nhất hai khối tộc người Âu Việt và Lạc Việt thành nước Âu Lạc."
+  },
+  {
+    "id_sukien": 699,
+    "cau_hoi": "Cuộc chiến tranh Đại Ngu – Đại Minh (nhà Minh xâm lược Đại Ngu dưới thời nhà Hồ) diễn ra vào thời gian nào?",
+    "dap_an_a": "Từ 1367 đến 1396",
+    "dap_an_b": "Từ 1533 đến 1592",
+    "dap_an_c": "Từ tháng 4/1406 đến tháng 6/1407 (hoặc 11/1406–6/1407)",
+    "dap_an_d": "Từ 1418 đến 1427",
+    "dap_an_dung": "C",
+    "giai_thich": "Năm 1406, Minh Thành Tổ lấy cớ phù Trần diệt Hồ để sai đại quân tràn sang xâm lược nước Đại Ngu của cha con Hồ Quý Ly."
+  },
+  {
+    "id_sukien": 699,
+    "cau_hoi": "Vua Minh Thành Tổ đã mượn chiêu bài ngoại giao nào để phát động cuộc chiến tranh xâm lược Đại Ngu năm 1406?",
+    "dap_an_a": "'Phù Lê diệt Mạc'",
+    "dap_an_b": "'Phù Trần diệt Hồ' (lấy danh nghĩa trừng phạt họ Hồ cướp ngôi nhà Trần)",
+    "dap_an_c": "'Đánh tan quân Tây Sơn'",
+    "dap_an_d": "'Cần Vương cứu quốc'",
+    "dap_an_dung": "B",
+    "giai_thich": "Năm 1400, Hồ Quý Ly truất ngôi nhà Trần lập ra nhà Hồ, đổi quốc hiệu Đại Ngu; nhà Minh mượn cớ đó để can thiệp và sáp nhập lãnh thổ."
+  },
+  {
+    "id_sukien": 699,
+    "cau_hoi": "Hai tướng nhà Minh chỉ huy đại quân sang đánh bại quân đội nhà Hồ năm 1406–1407 là ai?",
+    "dap_an_a": "Quách Quỳ và Triệu Tiết",
+    "dap_an_b": "Trương Phụ và Mộc Thạnh",
+    "dap_an_c": "Dương Phiêu và Trần Bá Tiên",
+    "dap_an_d": "Liễu Thăng và Vương Thông",
+    "dap_an_dung": "B",
+    "giai_thich": "Trương Phụ (từ Quảng Tây) và Mộc Thạnh (từ Vân Nam) dẫn hàng chục vạn quân cùng hỏa khí vượt qua phòng tuyến sông Hồng của nhà Hồ."
+  },
+  {
+    "id_sukien": 699,
+    "cau_hoi": "Phòng tuyến phòng ngự cố định quy mô lớn nào của nhà Hồ (từ Việt Trì xuống đến cửa biển) đã bị quân Minh chọc thủng vào cuối năm 1406 – đầu 1407?",
+    "dap_an_a": "Phòng tuyến Xuân Lộc",
+    "dap_an_b": "Lũy Thầy ở Quảng Bình",
+    "dap_an_c": "Phòng tuyến sông Như Nguyệt",
+    "dap_an_d": "Phòng tuyến sông Hồng – thành Đa Bang (Ba Vì)",
+    "dap_an_dung": "D",
+    "giai_thich": "Dù nhà Hồ đầu tư đóng cọc, dựng lũy kiên cố ở thành Đa Bang và dùng súng thần cơ nhưng do mất lòng dân và chiến thuật thủ động nên phòng tuyến thất thủ."
+  },
+  {
+    "id_sukien": 699,
+    "cau_hoi": "Kết cục bi thương của cuộc kháng chiến chống Minh của nhà Hồ năm 1407 là gì?",
+    "dap_an_a": "Lê Lợi lên ngôi ngay vào năm 1407",
+    "dap_an_b": "Quân Minh rút về sau Hội thề Đông Quan năm 1407",
+    "dap_an_c": "Nhà Hồ đánh thắng và giữ vững kinh đô Tây Đô thêm 100 năm",
+    "dap_an_d": "Hồ Quý Ly và Hồ Hán Thương bị bắt giải về Trung Quốc (tại Hà Tĩnh); nhà Minh lập tỉnh Giao Chỉ mở đầu 20 năm Bắc thuộc lần 4",
+    "dap_an_dung": "D",
+    "giai_thich": "Tháng 6/1407, cha con Hồ Quý Ly sa vào tay quân Minh tại cửa biển Kỳ La (Hà Tĩnh), Đại Ngu mất độc lập."
+  },
+  {
+    "id_sukien": 742,
+    "cau_hoi": "Cuộc Chiến tranh Việt – Chiêm năm 1471 do vị hoàng đế anh minh nào của triều Hậu Lê trực tiếp phát động và thân chinh chỉ huy?",
+    "dap_an_a": "Vua Lê Thánh Tông",
+    "dap_an_b": "Vua Lý Thánh Tông",
+    "dap_an_c": "Vua Lê Thái Tổ",
+    "dap_an_d": "Vua Trần Duệ Tông",
+    "dap_an_dung": "A",
+    "giai_thich": "Đầu năm 1471, vua Lê Thánh Tông trực tiếp chỉ huy đại quân thủy bộ tiến xuống phương Nam trừng phạt sự quấy phá của Chiêm Thành."
+  },
+  {
+    "id_sukien": 742,
+    "cau_hoi": "Nguyên nhân trực tiếp dẫn đến việc triều Lê Sơ phát động cuộc hành quân quy mô lớn vào Chiêm Thành năm 1471 là gì?",
+    "dap_an_a": "Vua Chiêm là Bàn La Trà Toàn liên tục đưa quân xâm lấn, cướp phá vùng biên cương Hóa Châu của Đại Việt",
+    "dap_an_b": "Trịnh – Nguyễn phân tranh nổ ra ở Hóa Châu",
+    "dap_an_c": "Chiêm Thành đem quân sang cứu viện nhà Hồ",
+    "dap_an_d": "Nhà Minh yêu cầu Đại Việt đánh Chiêm Thành",
+    "dap_an_dung": "A",
+    "giai_thich": "Năm 1470, Bàn La Trà Toàn dẫn hơn 10 vạn quân thủy bộ đánh Hóa Châu, buộc Lê Thánh Tông chuẩn bị kỹ lưỡng cho chiến dịch phản công toàn diện."
+  },
+  {
+    "id_sukien": 742,
+    "cau_hoi": "Kinh đô nào của vương quốc Chiêm Thành bị quân đội Đại Việt do Lê Thánh Tông chỉ huy hạ thành chỉ sau vài ngày tiến công đầu năm 1471?",
+    "dap_an_a": "Kinh thành Chà Bàn / Đồ Bàn (Vijaya, nay thuộc Bình Định)",
+    "dap_an_b": "Thành Gia Định",
+    "dap_an_c": "Thành Đông Quan",
+    "dap_an_d": "Thành Cổ Loa",
+    "dap_an_dung": "A",
+    "giai_thich": "Tháng 2–3/1471, quân Đại Việt đánh chiếm thành Thị Nại rồi công phá kinh đô Đồ Bàn, bắt sống vua Chiêm Bàn La Trà Toàn."
+  },
+  {
+    "id_sukien": 742,
+    "cau_hoi": "Sau đại thắng năm 1471, vua Lê Thánh Tông đã thiết lập đơn vị hành chính mới nào trên vùng đất từ đèo Hải Vân tới núi Đá Bia (Phú Yên)?",
+    "dap_an_a": "Đặt đạo thừa tuyên thứ 13 mang tên Quảng Nam",
+    "dap_an_b": "Thành lập tỉnh Giao Chỉ",
+    "dap_an_c": "Sáp nhập vào phủ Thanh Hóa",
+    "dap_an_d": "Đặt phủ Gia Định",
+    "dap_an_dung": "A",
+    "giai_thich": "Lê Thánh Tông lấy đất Chiêm từ đèo Hải Vân tới núi Thạch Bi (Phú Yên) đặt làm thừa tuyên Quảng Nam, củng cố vững chắc biên cương phía Nam."
+  },
+  {
+    "id_sukien": 742,
+    "cau_hoi": "Hệ quả lâu dài của chiến tranh Việt – Chiêm năm 1471 đối với bản đồ khu vực là gì?",
+    "dap_an_a": "Nhà Tần tràn vào kiểm soát miền Trung",
+    "dap_an_b": "Chiêm Thành phục hồi và chiếm đóng Thăng Long vào thế kỷ XVI",
+    "dap_an_c": "Vương quốc Chiêm Thành suy yếu hẳn và mất vai trò cường quốc khu vực, mở đường cho quá trình mở mang bờ cõi về phương Nam của người Việt",
+    "dap_an_d": "Đại Việt rút lui khỏi Hóa Châu và Thuận Hóa",
+    "dap_an_dung": "C",
+    "giai_thich": "Phần còn lại của Champa chỉ còn là những tiểu quốc nhỏ ở phía Nam đèo Cù Mông, không còn đe dọa được Đại Việt như thời Trần."
+  },
+  {
+    "id_sukien": 771,
+    "cau_hoi": "Mai Hắc Đế (tên thật là Mai Thúc Loan) quê gốc hoặc khởi phát phong trào chống nhà Đường tại vùng đất nào?",
+    "dap_an_a": "Mê Linh (Hà Nội)",
+    "dap_an_b": "Phong Châu (Phú Thọ)",
+    "dap_an_c": "Hoan Châu (nay thuộc Nghệ An – Hà Tĩnh)",
+    "dap_an_d": "Hoa Lư (Ninh Bình)",
+    "dap_an_dung": "C",
+    "giai_thich": "Mai Thúc Loan quê ở Ngọc Trừng (Nam Đàn, Nghệ An), nhân sự căm phẫn của phu gánh vải sang Trường An đã dựng cờ khởi nghĩa ở Hoan Châu."
+  },
+  {
+    "id_sukien": 771,
+    "cau_hoi": "Cuộc khởi nghĩa Mai Hắc Đế vào đầu thế kỷ VIII (khoảng năm 713–722/723) nhằm chống lại sự thống trị của triều đại phương Bắc nào?",
+    "dap_an_a": "Nhà Đông Ngô",
+    "dap_an_b": "Nhà Tống",
+    "dap_an_c": "Nhà Đường (Bắc thuộc lần thứ ba)",
+    "dap_an_d": "Nhà Đông Hán",
+    "dap_an_dung": "C",
+    "giai_thich": "Giai đoạn này An Nam đô hộ phủ nằm dưới ách cai trị và bóc lột tô thuế nặng nề (đặc biệt là lệ cống quả vải) của nhà Đường."
+  },
+  {
+    "id_sukien": 771,
+    "cau_hoi": "Khi khởi nghĩa thắng lợi bước đầu và đánh chiếm được phủ thành Tống Bình (Hà Nội), Mai Thúc Loan đã làm gì?",
+    "dap_an_a": "Đặt quốc hiệu là Vạn Xuân năm 544",
+    "dap_an_b": "Dời đô về thành Cổ Loa",
+    "dap_an_c": "Xưng Đế (Mai Hắc Đế), đóng đô ở thành Vạn An (Nghệ An) và xây dựng chính quyền tự chủ",
+    "dap_an_d": "Xin hàng Tiết độ sứ nhà Đường",
+    "dap_an_dung": "C",
+    "giai_thich": "Ông tự xưng là Mai Hắc Đế (vị hoàng đế da ngăm đen), liên kết rộng rãi với nhân dân Giao Châu và cả Lâm Ấp, Chân Lạp."
+  },
+  {
+    "id_sukien": 771,
+    "cau_hoi": "Điểm độc đáo trong chiến lược lực lượng của Mai Hắc Đế khiến nhà Đường phải điều hàng chục vạn quân sang đàn áp là gì?",
+    "dap_an_a": "Chỉ phòng thủ trong một làng nhỏ",
+    "dap_an_b": "Dùng chiến thuật thương thuyết hòa bình không vũ trang",
+    "dap_an_c": "Xây dựng liên minh rộng lớn gồm nhiều châu quận An Nam cùng liên kết với nước láng giềng Lâm Ấp và Chân Lạp",
+    "dap_an_d": "Thuê quân đội phương Tây sang chiến đấu",
+    "dap_an_dung": "C",
+    "giai_thich": "Thanh thế nghĩa quân Hoan Châu lan rộng, giải phóng hầu hết Giao Châu buộc vua Đường Huyền Tông phải sai Dương Tư Húc mang đại quân tiến đánh."
+  },
+  {
+    "id_sukien": 771,
+    "cau_hoi": "Thủ phủ căn cứ nổi tiếng của Mai Hắc Đế bên bờ sông Lam (huyện Nam Đàn, Nghệ An) ngày nay mang tên gì?",
+    "dap_an_a": "Thành Đồ Bàn",
+    "dap_an_b": "Thành Vạn An (núi Vệ – Hùng Sơn)",
+    "dap_an_c": "Đầm Dạ Trạch",
+    "dap_an_d": "Thành Đa Bang",
+    "dap_an_dung": "B",
+    "giai_thich": "Kinh thành Vạn An (Nam Đàn, Nghệ An) là đại bản doanh của Mai Hắc Đế và hiện vẫn còn đền thờ Vua Mai trên núi Đụn."
+  }
+]

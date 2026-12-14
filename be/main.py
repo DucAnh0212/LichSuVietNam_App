@@ -19,7 +19,6 @@ from sqlalchemy.orm import Session
 import deps
 from auth_utils import get_optional_current_user, resolve_optional_user_id
 from database_config import (
-    Base,
     BinhLuan,
     CauHoiOnTap,
     CauHoiQuiz,
@@ -30,6 +29,7 @@ from database_config import (
     SuKien,
     TienTrinhDoc,
     User,
+    ensure_tung_schema,
     quiz_engine,
 )
 from deps import (
@@ -54,6 +54,7 @@ from routers.home_context import (
     router as home_context_router,
     search_events_rows,
 )
+from routers.notifications import router as notifications_router
 from routers.quiz_comments import router as quiz_comments_router
 
 logger = logging.getLogger(__name__)
@@ -61,16 +62,12 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Đảm bảo bảng danh_sach_yeu_thich được tạo tự động trên DB 2 khi khởi chạy server thực tế
+    # Đảm bảo các bảng mới và cột reply bình luận trên DB 2 được tạo/cập nhật tự động khi khởi chạy server
     if os.getenv("SKIP_AUTO_CREATE_TABLES") != "1" and not _app.dependency_overrides:
         try:
-            Base.metadata.create_all(
-                bind=quiz_engine,
-                tables=[DanhSachYeuThich.__table__],
-                checkfirst=True,
-            )
+            ensure_tung_schema(quiz_engine)
         except SQLAlchemyError:
-            logger.exception("Không thể kiểm tra/khởi tạo bảng danh_sach_yeu_thich trên DB 2 khi startup")
+            logger.exception("Không thể kiểm tra/khởi tạo schema DB 2 khi startup")
     yield
 
 
@@ -1162,5 +1159,6 @@ def get_offline_sync_pack(
 # 5. ĐĂNG KÝ CÁC ROUTER
 app.include_router(auth_router)
 app.include_router(quiz_comments_router)
+app.include_router(notifications_router)
 app.include_router(bookmarks_router)
 app.include_router(home_context_router)
