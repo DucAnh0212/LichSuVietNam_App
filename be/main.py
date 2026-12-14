@@ -919,9 +919,15 @@ def get_event_detail(
         if v
     }
 
+    event_thumbnail_url = (
+        next((m.url_link for m in medias if m.loai_media == "IMAGE" and m.is_thumbnail), None)
+        or next((m.url_link for m in medias if m.loai_media == "IMAGE"), None)
+    )
+
     return {
         "id": event.id,
         "ten_sukien": event.ten_sukien,
+        "thumbnail_url": event_thumbnail_url,
         "giai_doan": {
             "id": era["id"] if era else None,
             "ten_giai_doan": era["ten_giai_doan"] if era else None,

@@ -2,6 +2,7 @@ import os
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 BE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BE_DIR not in sys.path:
@@ -341,6 +342,109 @@ class ETLPipelineTests(unittest.TestCase):
             self.assertEqual(lk.loai_lien_ket, normalize_link_direction(1377, 1367))
             self.assertEqual(lk.loai_lien_ket, "TIEN_DE")
             self.assertIsNone(db.query(LienKetSuKien).filter_by(id_sukien_goc=8, id_sukien_lien_quan=7).first())
+        finally:
+            db.close()
+            eng.dispose()
+
+    def test_backfill_images_repair_pageimages_and_download_guard(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from sqlalchemy.pool import StaticPool
+
+        from database_config import Base, CORE_TABLES, GiaiDoanLichSu, Media, SuKien
+        from etl import backfill_images, crawl_wiki
+
+        # 1. Bộ lọc URL ảnh loại bỏ icon/tài liệu không hợp lệ
+        self.assertTrue(crawl_wiki.is_valid_image_url("https://upload.wikimedia.org/wikipedia/commons/a/ab/BachDang.jpg"))
+        self.assertFalse(crawl_wiki.is_valid_image_url("https://upload.wikimedia.org/wikipedia/commons/Flag_of_Vietnam.svg.png"))
+        self.assertFalse(crawl_wiki.is_valid_image_url("https://upload.wikimedia.org/wikipedia/commons/Doc.pdf?utm_source=viwiki"))
+
+        # 2. safe_download_image_bytes giữ nguyên URL chuẩn >= 400px đầu tiên (không ép 800px gây 404/429)
+        called_urls = []
+
+        class FakeImgResp:
+            def __init__(self, status_code=200, content=b"x" * 2048, ctype="image/jpeg"):
+                self.status_code = status_code
+                self.content = content
+                self.headers = {"Content-Type": ctype}
+
+        def fake_get_img(url, **_kwargs):
+            called_urls.append(url)
+            return FakeImgResp()
+
+        with patch("etl.crawl_wiki.requests.get", side_effect=fake_get_img):
+            data = crawl_wiki.safe_download_image_bytes(
+                "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Photo.jpg/960px-Photo.jpg"
+            )
+            self.assertEqual(len(data), 2048)
+            self.assertEqual(called_urls[0], "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Photo.jpg/960px-Photo.jpg")
+
+        # 3. fetch_pageimages_batch giải mã normalized + redirects và bỏ qua ảnh bị chặn
+        class FakeWikiResp:
+            status_code = 200
+
+            def json(self):
+                return {
+                    "query": {
+                        "normalized": [{"from": "cách mạng tháng tám", "to": "Cách mạng tháng Tám"}],
+                        "redirects": [{"from": "Cách mạng tháng Tám", "to": "Cách mạng Tháng Tám"}],
+                        "pages": {
+                            "10": {
+                                "title": "Cách mạng Tháng Tám",
+                                "thumbnail": {"source": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Cmt8.jpg/960px-Cmt8.jpg"},
+                            },
+                            "11": {
+                                "title": "Bài lỗi cờ",
+                                "thumbnail": {"source": "https://upload.wikimedia.org/wikipedia/commons/Flag_of_X.svg.png"},
+                            },
+                        },
+                    }
+                }
+
+        with patch("etl.backfill_images.requests.get", return_value=FakeWikiResp()):
+            found = backfill_images.fetch_pageimages_batch(["cách mạng tháng tám", "Bài lỗi cờ"])
+            self.assertEqual(
+                found.get("cách mạng tháng tám"),
+                "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Cmt8.jpg/960px-Cmt8.jpg",
+            )
+            self.assertNotIn("Bài lỗi cờ", found)
+
+        # 4. repair_existing_thumbnails xóa dòng 404 chết và bật is_thumbnail=True cho ảnh đầu tiên
+        eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        Base.metadata.create_all(bind=eng, tables=CORE_TABLES)
+        SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=eng)
+        db = SessionLocal()
+        try:
+            db.add(GiaiDoanLichSu(id=1, ten_giai_doan="Test", nam_bat_dau=900, nam_ket_thuc=2000, loai_hinh="CHIEN_TRANH"))
+            db.flush()
+            db.add_all([
+                SuKien(id=1, id_giai_doan=1, ten_sukien="Sự kiện A", nam_dien_ra=1945),
+                SuKien(id=2, id_giai_doan=1, ten_sukien="Sự kiện B", nam_dien_ra=1954),
+                SuKien(id=3, id_giai_doan=1, ten_sukien="Sự kiện C", nam_dien_ra=1975),
+            ])
+            db.flush()
+            db.add_all([
+                Media(id=10, id_sukien=1, loai_media="IMAGE", url_link="https://cdn.example.com/dead404.jpg", is_thumbnail=True),
+                Media(id=11, id_sukien=1, loai_media="IMAGE", url_link="https://cdn.example.com/live1.jpg", is_thumbnail=False),
+                Media(id=20, id_sukien=2, loai_media="YOUTUBE_VIDEO", url_link="https://youtube.com/watch?v=1", is_thumbnail=False),
+                Media(id=21, id_sukien=2, loai_media="IMAGE", url_link="https://cdn.example.com/live2a.jpg", is_thumbnail=False),
+                Media(id=22, id_sukien=2, loai_media="IMAGE", url_link="https://cdn.example.com/live2b.jpg", is_thumbnail=False),
+                Media(id=30, id_sukien=3, loai_media="IMAGE", url_link="https://cdn.example.com/live3.jpg", is_thumbnail=True),
+            ])
+            db.commit()
+
+            with patch("etl.backfill_images.check_url_is_404", side_effect=lambda u: "dead404" in u):
+                stats = backfill_images.repair_existing_thumbnails(db, check_404=True, apply=True)
+
+            self.assertEqual(stats["dead_404_deleted"], 1)
+            self.assertEqual(stats["thumbnails_promoted"], 2)
+            self.assertEqual(stats["already_has_thumbnail"], 1)
+            self.assertIsNone(db.query(Media).filter_by(id=10).first())
+            self.assertTrue(db.query(Media).filter_by(id=11).first().is_thumbnail)
+            self.assertTrue(db.query(Media).filter_by(id=21).first().is_thumbnail)
+            self.assertFalse(db.query(Media).filter_by(id=22).first().is_thumbnail)
+            self.assertFalse(db.query(Media).filter_by(id=20).first().is_thumbnail)
+            self.assertTrue(db.query(Media).filter_by(id=30).first().is_thumbnail)
         finally:
             db.close()
             eng.dispose()

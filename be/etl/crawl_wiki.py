@@ -151,7 +151,9 @@ _TITLE_TRAILING_YEAR_RE = re.compile(
 BAD_IMAGE_KEYWORDS = [
     "flag_of", "medals", "icon", "padlock", "question_book", "commons-logo",
     "stub", "ambox", "edit-ltr", "wikisource", "nuvola", "crystal_clear",
-    "symbol", "co_hieu", "quoc_ky", "map_pointer",
+    "symbol", "co_hieu", "quoc_ky", "map_pointer", "wiktionary", "wikiquote",
+    "emblem_of", "coat_of_arms", "disambig", "folder_hexagonal", "red_pog",
+    "locator_dot", "bullseye", "speaker_icon", "loudspeaker",
 ]
 
 # Mốc (tháng, ngày) bắt đầu giai đoạn MỚI tại các năm giao thời trùng nhau giữa 2 giai đoạn
@@ -223,15 +225,28 @@ def crawl_category_recursive(
     return collected_titles
 
 
+def is_valid_image_url(url: str) -> bool:
+    if not url:
+        return False
+    lowered = url.lower()
+    if any(bad in lowered for bad in BAD_IMAGE_KEYWORDS):
+        return False
+    clean_path = lowered.split("?", 1)[0]
+    # Bỏ qua file âm thanh/video/tài liệu không phải ảnh hiển thị
+    if clean_path.endswith((".ogg", ".ogv", ".webm", ".mp3", ".wav", ".pdf", ".tif", ".tiff")):
+        return False
+    return True
+
+
 def is_valid_content_image(img_tag) -> bool:
     src = (img_tag.get("src") or "").lower()
-    if any(bad in src for bad in BAD_IMAGE_KEYWORDS):
+    if not is_valid_image_url(src):
         return False
     width = img_tag.get("width")
     height = img_tag.get("height")
-    if width and width.isdigit() and int(width) < 180:
+    if width and width.isdigit() and int(width) < 100:
         return False
-    if height and height.isdigit() and int(height) < 130:
+    if height and height.isdigit() and int(height) < 75:
         return False
     return True
 
@@ -242,19 +257,37 @@ def safe_download_image_bytes(wiki_url: str):
     if wiki_url.startswith("//"):
         wiki_url = "https:" + wiki_url
 
+    # Ưu tiên giữ nguyên URL gốc của Wikimedia nếu ảnh đã đủ rộng (>= 400px) để tránh 429/404 từ kích thước không chuẩn
     candidates = []
-    if re.search(r"/\d+px-", wiki_url):
-        candidates.append(re.sub(r"/\d+px-", "/800px-", wiki_url))
-        candidates.append(re.sub(r"/\d+px-", "/500px-", wiki_url))
-    candidates.append(wiki_url)
+    px_match = re.search(r"/(\d+)px-", wiki_url)
+    if px_match:
+        orig_px = int(px_match.group(1))
+        if orig_px >= 400:
+            candidates.append(wiki_url)
+            candidates.append(re.sub(r"/\d+px-", "/500px-", wiki_url))
+        else:
+            candidates.append(re.sub(r"/\d+px-", "/960px-", wiki_url))
+            candidates.append(re.sub(r"/\d+px-", "/500px-", wiki_url))
+            candidates.append(wiki_url)
+    else:
+        candidates.append(wiki_url)
 
-    for url in candidates:
-        try:
-            res = requests.get(url, headers=HEADERS, timeout=10)
-            if res.status_code == 200 and len(res.content) > 1000:
-                return res.content
-        except Exception:
-            continue
+    # Khử trùng lặp giữ nguyên thứ tự
+    deduped = list(dict.fromkeys(candidates))
+
+    for url in deduped:
+        for attempt in range(2):
+            try:
+                res = requests.get(url, headers=HEADERS, timeout=15)
+                if res.status_code == 429 and attempt == 0:
+                    time.sleep(2.0)
+                    continue
+                ctype = (res.headers.get("Content-Type") or "").lower()
+                if res.status_code == 200 and len(res.content) > 1000 and (not ctype or ctype.startswith("image/")):
+                    return res.content
+                break
+            except Exception:
+                break
     return None
 
 
@@ -289,9 +322,11 @@ def fetch_wiki_article_rich(title: str, max_link_pages: int = 5):
         "action": "query",
         "format": "json",
         "titles": title,
-        "prop": "extracts|links",
+        "prop": "extracts|links|pageimages",
         "explaintext": True,
         "pllimit": "max",
+        "piprop": "thumbnail",
+        "pithumbsize": 1000,
         "redirects": 1,
     }
     res = requests.get(WIKI_API_URL, params=q_params, headers=HEADERS, timeout=15)
@@ -310,6 +345,7 @@ def fetch_wiki_article_rich(title: str, max_link_pages: int = 5):
     actual_title = page_info.get("title", title)
     raw_extract = page_info.get("extract", "")
     links_set = {lk["title"] for lk in page_info.get("links", []) if lk.get("ns") == 0}
+    pageimage_thumb = (page_info.get("thumbnail") or {}).get("source")
 
     plcontinue = data.get("continue", {}).get("plcontinue")
     link_pages = 1
@@ -353,17 +389,46 @@ def fetch_wiki_article_rich(title: str, max_link_pages: int = 5):
                 soup = BeautifulSoup(html_content, "html.parser")
 
                 infobox = soup.find("table", class_=lambda c: c and "infobox" in c)
+                seen_img_keys: set[str] = set()
+
+                def _img_dedup_key(raw_url: str) -> str:
+                    base = raw_url.split("?", 1)[0].rsplit("/", 1)[-1]
+                    return re.sub(r"^\d+px-", "", base).lower()
+
                 if infobox:
                     for tr in infobox.find_all("tr"):
                         row_text = tr.get_text(" ", strip=True)
                         if any(k in row_text.lower() for k in ["thời gian", "ngày", "khởi sự"]):
                             infobox_date_text += " " + row_text
+                    # Ưu tiên lấy ảnh đại diện trong bảng Infobox làm ảnh bìa đầu tiên
+                    for img_tag in infobox.find_all("img"):
+                        if is_valid_content_image(img_tag):
+                            raw_src = img_tag.get("src")
+                            if raw_src:
+                                dkey = _img_dedup_key(raw_src)
+                                if dkey not in seen_img_keys:
+                                    seen_img_keys.add(dkey)
+                                    inline_images.append(
+                                        {
+                                            "raw_src": raw_src,
+                                            "caption": actual_title,
+                                            "anchor_text": "",
+                                            "section": "",
+                                        }
+                                    )
+                                    break
 
                 figures = soup.find_all(["figure", "div"], class_=lambda c: c and ("thumb" in c or "mw-halign" in c))
                 for fig in figures:
                     img_tag = fig.find("img")
                     if img_tag and is_valid_content_image(img_tag):
                         raw_src = img_tag.get("src")
+                        if not raw_src:
+                            continue
+                        dkey = _img_dedup_key(raw_src)
+                        if dkey in seen_img_keys:
+                            continue
+                        seen_img_keys.add(dkey)
                         caption_tag = fig.find(["figcaption", "div"], class_=lambda c: c and "caption" in c) or fig.find("figcaption")
                         caption_text = clean_wiki_text(caption_tag.get_text(" ", strip=True)) if caption_tag else ""
 
@@ -377,17 +442,27 @@ def fetch_wiki_article_rich(title: str, max_link_pages: int = 5):
                         prev_heading = fig.find_previous(["h2", "h3"])
                         section_name = clean_wiki_text(prev_heading.get_text(" ", strip=True)) if prev_heading else ""
 
-                        if raw_src:
-                            inline_images.append(
-                                {
-                                    "raw_src": raw_src,
-                                    "caption": caption_text,
-                                    "anchor_text": anchor_text,
-                                    "section": section_name,
-                                }
-                            )
+                        inline_images.append(
+                            {
+                                "raw_src": raw_src,
+                                "caption": caption_text,
+                                "anchor_text": anchor_text,
+                                "section": section_name,
+                            }
+                        )
                         if len(inline_images) >= 10:
                             break
+
+                # Fallback cuối: dùng ảnh đại diện pageimages chính chủ của Wikipedia nếu HTML không trích được ảnh nào
+                if not inline_images and pageimage_thumb and is_valid_image_url(pageimage_thumb):
+                    inline_images.append(
+                        {
+                            "raw_src": pageimage_thumb,
+                            "caption": actual_title,
+                            "anchor_text": "",
+                            "section": "",
+                        }
+                    )
     except Exception:
         logging.warning("Không thể phân tích HTML của bài '%s'", actual_title, exc_info=True)
 
