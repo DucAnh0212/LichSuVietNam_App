@@ -261,6 +261,10 @@ OFFTOPIC_NON_VN_TITLES: set[str] = {
     "gián khẩu",
     "nakajima kesago",
     "john rabe",
+    "matsui iwane",
+    "đội tuyển bóng đá quốc gia mãn châu quốc",
+    "phương diện quân trung tâm trung quốc",
+    "đại dịch cúm 2009 tại việt nam",
 }
 
 

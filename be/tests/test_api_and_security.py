@@ -883,6 +883,61 @@ class BackendAPISecurityTests(unittest.TestCase):
         self.assertEqual(links_map.get((104, 102)), "TIEN_DE")  # Tự đồng bộ cạnh đảo chiều cho Room DB
         self.assertNotIn((102, 101), links_map)  # Cạnh nhiễu cách 1016 năm bị loại bỏ
 
+    # 9. THUMBNAIL FALLBACK (IMAGE is_thumbnail=False) & TRƯỜNG thumbnail_url TRÊN EVENT DETAIL
+    def test_thumbnail_fallback_and_detail_thumbnail_url(self):
+        db = deps.SessionLocal()
+        try:
+            db.add_all([
+                # Sự kiện 100: có video (kể cả lỡ gắn is_thumbnail=True) + ảnh IMAGE is_thumbnail=False -> phải lấy ảnh IMAGE
+                Media(
+                    id_sukien=100,
+                    loai_media="YOUTUBE_VIDEO",
+                    url_link="https://www.youtube.com/watch?v=video100",
+                    tieu_de="Video 100",
+                    is_thumbnail=True,
+                ),
+                Media(
+                    id_sukien=100,
+                    loai_media="IMAGE",
+                    url_link="https://cdn.example.com/bg1950_fallback.jpg",
+                    tieu_de="Ảnh Biên giới 1950",
+                    is_thumbnail=False,
+                ),
+                # Sự kiện 101: chỉ có video YouTube -> thumbnail_url phải là None
+                Media(
+                    id_sukien=101,
+                    loai_media="YOUTUBE_VIDEO",
+                    url_link="https://www.youtube.com/watch?v=video101",
+                    tieu_de="Video 101",
+                    is_thumbnail=True,
+                ),
+            ])
+            db.commit()
+        finally:
+            db.close()
+
+        # 1. Event detail trả top-level thumbnail_url đúng cho cả 3 trường hợp
+        d102 = self.client.request("GET", "/api/v1/events/102").json()
+        self.assertEqual(d102["thumbnail_url"], "https://cdn.example.com/dbp_thumb.jpg")
+
+        d100 = self.client.request("GET", "/api/v1/events/100").json()
+        self.assertEqual(d100["thumbnail_url"], "https://cdn.example.com/bg1950_fallback.jpg")
+
+        d101 = self.client.request("GET", "/api/v1/events/101").json()
+        self.assertIsNone(d101["thumbnail_url"])
+
+        # 2. get_thumbnail_subquery trên timeline/stream & events/search không rơi ảnh is_thumbnail=False và không lấy video
+        stream = self.client.request("GET", "/api/v1/timeline/stream?direction=down&limit=20").json()
+        thumbs_by_id = {item["id"]: item.get("thumbnail_url") for item in stream["items"]}
+
+        self.assertEqual(thumbs_by_id.get(102), "https://cdn.example.com/dbp_thumb.jpg")
+        self.assertEqual(thumbs_by_id.get(100), "https://cdn.example.com/bg1950_fallback.jpg")
+        self.assertIsNone(thumbs_by_id.get(101))
+
+        search_res = self.client.request("GET", "/api/v1/events/search?q=Biên giới").json()
+        ev100_search = next(ev for ev in search_res if ev["id"] == 100)
+        self.assertEqual(ev100_search["thumbnail_url"], "https://cdn.example.com/bg1950_fallback.jpg")
+
 
 if __name__ == "__main__":
     unittest.main()

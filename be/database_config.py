@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    case,
     create_engine,
     func,
     text,
@@ -236,12 +237,15 @@ class DanhSachYeuThich(Base):
 
 
 def get_thumbnail_subquery(db):
+    """Subquery dùng chung lấy 1 ảnh thumbnail đại diện (ưu tiên is_thumbnail=True, tự fallback sang IMAGE đầu tiên)."""
+    preferred_thumb = func.min(case((Media.is_thumbnail == True, Media.url_link)))
+    fallback_img = func.min(Media.url_link)
     return (
         db.query(
             Media.id_sukien,
-            func.min(Media.url_link).label("thumbnail_url"),
+            func.coalesce(preferred_thumb, fallback_img).label("thumbnail_url"),
         )
-        .filter(Media.is_thumbnail == True, Media.loai_media != "NO_VIDEO")
+        .filter(Media.loai_media == "IMAGE")
         .group_by(Media.id_sukien)
         .subquery()
     )
