@@ -16,7 +16,7 @@ from etl.crawl_wiki import (
     is_offtopic_contemporary_title,
 )
 from etl.crawl_youtube import evaluate_video_relevance
-from etl.data_cleaner import clean_wiki_text, parse_historical_date
+from etl.data_cleaner import clean_wiki_text, parse_century_year, parse_historical_date
 from etl.seed_eras import DANH_SACH_GIAI_DOAN
 
 
@@ -47,6 +47,10 @@ class ETLPipelineTests(unittest.TestCase):
         self.assertEqual(parse_historical_date("ngày 2 tháng 9", default_year=1945), (1945, 9, 2))
         # Ngày 31/2 không hợp lệ -> chỉ giữ tháng/năm, bỏ ngày
         self.assertEqual(parse_historical_date("ngày 31 tháng 2 năm 1954"), (1954, 2, None))
+        # Dạng tháng gạch ngang (VD: đầu tháng 3-1968) và parse thế kỷ
+        self.assertEqual(parse_historical_date("đầu tháng 3-1968"), (1968, 3, None))
+        self.assertEqual(parse_century_year("diễn ra vào đầu thế kỷ VII"), 615)
+        self.assertEqual(parse_century_year("cuối thế kỷ 2 TCN"), -115)
 
     def test_auto_detect_date_ignores_troop_counts_and_stray_bce(self):
         long_text = (
@@ -219,6 +223,8 @@ class ETLPipelineTests(unittest.TestCase):
     def test_title_year_lock_and_contemporary_offtopic_filter(self):
         self.assertEqual(extract_title_year_constraint("Trận Đồ Bàn (1377)"), (1377, 1377))
         self.assertEqual(extract_title_year_constraint("Chiến tranh Việt–Chiêm (1367–1396)"), (1367, 1396))
+        self.assertEqual(extract_title_year_constraint("Chiến tranh Việt Nam (miền Nam, 1960–1965)"), (1960, 1965))
+        self.assertEqual(extract_title_year_constraint("Chiến cục Đông Xuân 1953–1954"), (1953, 1954))
         self.assertEqual(extract_title_year_constraint("Trận Cổ Loa (207 TCN)"), (-207, -207))
         self.assertEqual(extract_title_year_constraint("Hiệp định Paris 1973"), (1973, 1973))
         self.assertEqual(extract_title_year_constraint("Loạn 12 sứ quân"), (None, None))
@@ -270,6 +276,7 @@ class ETLPipelineTests(unittest.TestCase):
             # 3: Bài thời sự đương đại 2025 lạc tông
             # 4: Chiến tranh Việt–Chiêm (1367–1396) lưu 1367 hợp lệ
             # 5 & 6: 2 bài lịch sử bị lưu sai năm 2021/2025 -> phải sửa về năm gốc chứ KHÔNG xóa
+            # 7 & 8: bài năm 0 (Fracture Jaw) & năm 3 (Khởi nghĩa Lê Ngọc) + bài ngoại lai Canada (#9)
             db.add_all([
                 SuKien(id=1, id_giai_doan=12, ten_sukien="Trận Đồ Bàn (1377)", nam_dien_ra=1376, thang_dien_ra=1, ngay_dien_ra=24),
                 SuKien(id=2, id_giai_doan=5, ten_sukien="Thảm sát Đắk Sơn", nam_dien_ra=200, noi_dung_tom_tat="Xảy ra ngày 5 tháng 12 năm 1967."),
@@ -277,18 +284,26 @@ class ETLPipelineTests(unittest.TestCase):
                 SuKien(id=4, id_giai_doan=12, ten_sukien="Chiến tranh Việt–Chiêm (1367–1396)", nam_dien_ra=1367),
                 SuKien(id=5, id_giai_doan=24, ten_sukien="Bộ chỉ huy Quân sự Hàn Quốc tại Việt Nam", nam_dien_ra=2021),
                 SuKien(id=6, id_giai_doan=24, ten_sukien="Quần thể di tích Tây Sơn Thượng đạo", nam_dien_ra=2025),
+                SuKien(id=7, id_giai_doan=3, ten_sukien="Fracture Jaw", nam_dien_ra=0, thang_dien_ra=2),
+                SuKien(id=8, id_giai_doan=3, ten_sukien="Khởi nghĩa Lê Ngọc", nam_dien_ra=3, noi_dung_tom_tat="Kháng chiến chống nhà Đường đầu thế kỷ VII."),
+                SuKien(id=9, id_giai_doan=3, ten_sukien="Đạo luật S-219 (Canada)", nam_dien_ra=0),
             ])
             db.flush()
-            # Liên kết 1 (1377) -> 4 (1367) cố tình lưu sai chiều thành KET_QUA
-            db.add(LienKetSuKien(id_sukien_goc=1, id_sukien_lien_quan=4, loai_lien_ket="KET_QUA"))
+            # Liên kết 1 (1377) -> 4 (1367) hợp lệ nhưng sai chiều; liên kết 8 (618) -> 7 (1968) là nhiễu Navbox phải bị cắt
+            db.add_all([
+                LienKetSuKien(id_sukien_goc=1, id_sukien_lien_quan=4, loai_lien_ket="KET_QUA"),
+                LienKetSuKien(id_sukien_goc=8, id_sukien_lien_quan=7, loai_lien_ket="KET_QUA"),
+            ])
             db.commit()
 
             # Dry-run: báo cáo đầy đủ nhưng KHÔNG sửa DB
             dry_report = audit_and_clean_db(db, apply=False)
-            self.assertEqual(dry_report["date_fixes_count"], 4)
-            self.assertEqual(dry_report["offtopic_deletes_count"], 1)
+            self.assertEqual(dry_report["date_fixes_count"], 6)
+            self.assertEqual(dry_report["offtopic_deletes_count"], 2)
+            self.assertEqual(dry_report["link_prunes_count"], 1)
             self.assertEqual(dry_report["link_fixes_count"], 1)
-            self.assertEqual(db.query(SuKien).count(), 6)
+            self.assertEqual(dry_report["remaining_year_0_39_count"], 0)
+            self.assertEqual(db.query(SuKien).count(), 9)
             self.assertEqual(db.query(SuKien).filter_by(id=1).first().nam_dien_ra, 1376)
 
             # Apply + xuất backup JSON
@@ -299,10 +314,11 @@ class ETLPipelineTests(unittest.TestCase):
                 self.assertTrue(os.path.exists(backup_file))
                 with open(backup_file, "r", encoding="utf-8") as fh:
                     saved = json.load(fh)
-                self.assertEqual(saved["offtopic_deletes_count"], 1)
+                self.assertEqual(saved["offtopic_deletes_count"], 2)
 
-            self.assertEqual(db.query(SuKien).count(), 5)
+            self.assertEqual(db.query(SuKien).count(), 7)
             self.assertIsNone(db.query(SuKien).filter_by(id=3).first())
+            self.assertIsNone(db.query(SuKien).filter_by(id=9).first())
 
             ev1 = db.query(SuKien).filter_by(id=1).first()
             self.assertEqual((ev1.nam_dien_ra, ev1.thang_dien_ra, ev1.ngay_dien_ra), (1377, None, None))
@@ -316,10 +332,15 @@ class ETLPipelineTests(unittest.TestCase):
             self.assertEqual((ev5.nam_dien_ra, ev5.thang_dien_ra, ev5.ngay_dien_ra), (1965, 9, 25))
             ev6 = db.query(SuKien).filter_by(id=6).first()
             self.assertEqual(ev6.nam_dien_ra, 1771)
+            ev7 = db.query(SuKien).filter_by(id=7).first()
+            self.assertEqual(ev7.nam_dien_ra, 1968)
+            ev8 = db.query(SuKien).filter_by(id=8).first()
+            self.assertEqual(ev8.nam_dien_ra, 618)
 
             lk = db.query(LienKetSuKien).filter_by(id_sukien_goc=1, id_sukien_lien_quan=4).first()
             self.assertEqual(lk.loai_lien_ket, normalize_link_direction(1377, 1367))
             self.assertEqual(lk.loai_lien_ket, "TIEN_DE")
+            self.assertIsNone(db.query(LienKetSuKien).filter_by(id_sukien_goc=8, id_sukien_lien_quan=7).first())
         finally:
             db.close()
             eng.dispose()

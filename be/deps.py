@@ -25,6 +25,24 @@ logger = logging.getLogger(__name__)
 PG_INT_MIN = -2_147_483_648
 PG_INT_MAX = 2_147_483_647
 
+# Ngưỡng khoảng cách năm tối đa cho liên kết nhân-quả (lọc nhiễu Wiki Navbox liên kết cách hàng trăm năm)
+MAX_CAUSAL_LINK_YEAR_GAP = 80
+MAX_SAME_ERA_LINK_YEAR_GAP = 150
+
+
+def is_valid_causal_link(
+    src_year: Optional[int],
+    dst_year: Optional[int],
+    src_era_id: Optional[int] = None,
+    dst_era_id: Optional[int] = None,
+) -> bool:
+    if src_year is None or dst_year is None:
+        return False
+    gap = abs(src_year - dst_year)
+    if src_era_id is not None and src_era_id == dst_era_id:
+        return gap <= MAX_SAME_ERA_LINK_YEAR_GAP
+    return gap <= MAX_CAUSAL_LINK_YEAR_GAP
+
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 QuizSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=quiz_engine)
 

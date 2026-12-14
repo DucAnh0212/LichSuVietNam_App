@@ -188,6 +188,16 @@ class BackendAPISecurityTests(unittest.TestCase):
             db.add_all([era_1, era_2])
             db.flush()
 
+            ev0 = SuKien(
+                id=100,
+                id_giai_doan=1,
+                ten_sukien="Chiến dịch Biên giới (1950)",
+                nam_dien_ra=1950,
+                thang_dien_ra=9,
+                ngay_dien_ra=16,
+                noi_dung_tom_tat="Chiến dịch mở thông biên giới Việt - Trung.",
+                noi_dung_chi_tiet="Thắng lợi năm 1950 tạo đà cho Chiến dịch Điện Biên Phủ.",
+            )
             ev1 = SuKien(
                 id=101,
                 id_giai_doan=1,
@@ -207,8 +217,8 @@ class BackendAPISecurityTests(unittest.TestCase):
                 ngay_dien_ra=7,
                 noi_dung_tom_tat="Chiến thắng quyết định kết thúc kháng chiến chống Pháp.",
                 noi_dung_chi_tiet=(
-                    "Mở đầu nhắc lại Trận Bạch Đằng (938) trong truyền thống dân tộc.\n\n"
-                    "== Trận Bạch Đằng (938) trong ký ức ==\n\n"
+                    "Mở đầu tiếp nối Chiến dịch Biên giới (1950) trong kháng chiến chống Pháp.\n\n"
+                    "== Chiến dịch Biên giới (1950) trong ký ức ==\n\n"
                     "Diễn biến chính của chiến dịch kéo dài 56 ngày đêm.\n\n"
                     "[[IMAGE:https://cdn.example.com/dbp.jpg|Cờ chiến thắng]]"
                 ),
@@ -233,7 +243,7 @@ class BackendAPISecurityTests(unittest.TestCase):
                 noi_dung_tom_tat="Đại thắng mùa Xuân 1975 thống nhất đất nước.",
                 noi_dung_chi_tiet="Chi tiết chiến dịch Hồ Chí Minh lịch sử.",
             )
-            db.add_all([ev1, ev2, ev3, ev4])
+            db.add_all([ev0, ev1, ev2, ev3, ev4])
             db.flush()
 
             db.add_all([
@@ -251,6 +261,10 @@ class BackendAPISecurityTests(unittest.TestCase):
                     tieu_de="30/4/1975",
                     is_thumbnail=True,
                 ),
+                # Liên kết 2 chiều hợp lệ (1950 <-> 1954)
+                LienKetSuKien(id_sukien_goc=102, id_sukien_lien_quan=100, loai_lien_ket="TIEN_DE"),
+                LienKetSuKien(id_sukien_goc=100, id_sukien_lien_quan=102, loai_lien_ket="KET_QUA"),
+                # Liên kết nhiễu Navbox cách > 1000 năm (1954 -> 938) phải bị lọc bỏ khỏi causal_flow & offline-pack
                 LienKetSuKien(id_sukien_goc=102, id_sukien_lien_quan=101, loai_lien_ket="TIEN_DE"),
                 LienKetSuKien(id_sukien_goc=102, id_sukien_lien_quan=104, loai_lien_ket="KET_QUA"),
             ])
@@ -638,21 +652,37 @@ class BackendAPISecurityTests(unittest.TestCase):
         self.assertEqual([ev["id"] for ev in stream["items"]], [103, 104])
         self.assertTrue(stream["has_more_up"])
 
-        # Cuộn ngược lên quá khứ lấy đúng sự kiện 101, 102 không lặp
+        # Cuộn ngược lên quá khứ lấy đúng sự kiện 101, 100, 102 không lặp
         c = stream["prev_cursor"]
         stream_up = self.client.request(
             "GET",
             f"/api/v1/timeline/stream?direction=up&cursor_year={c['cursor_year']}&cursor_id={c['cursor_id']}&limit=5",
         ).json()
-        self.assertEqual([ev["id"] for ev in stream_up["items"]], [101, 102])
+        self.assertEqual([ev["id"] for ev in stream_up["items"]], [101, 100, 102])
 
-        # Event detail: khớp được "Trận Bạch Đằng (938)" trong nội dung nhưng KHÔNG tiêm <a> vào tiêu đề section Accordion
+        # Event detail: khớp được "Chiến dịch Biên giới (1950)" trong nội dung nhưng KHÔNG tiêm <a> vào tiêu đề section Accordion
         detail = self.client.request("GET", "/api/v1/events/102").json()
-        self.assertIn('<a href="event://101">Trận Bạch Đằng (938)</a>', detail["noi_dung_chi_tiet_linked"])
+        self.assertIn('<a href="event://100">Chiến dịch Biên giới (1950)</a>', detail["noi_dung_chi_tiet_linked"])
         titles = [s["title"] for s in detail["sections"]]
-        self.assertIn("Trận Bạch Đằng (938) trong ký ức", titles)
+        self.assertIn("Chiến dịch Biên giới (1950) trong ký ức", titles)
         for t in titles:
             self.assertNotIn("<a ", t)
+
+        # Kiểm tra tính đối xứng Tiền đề <-> Hệ quả (100 <-> 102) & lọc bỏ cạnh Navbox cách > 1000 năm (101)
+        td_102 = detail["causal_flow"]["tien_de"]
+        self.assertEqual([x["id"] for x in td_102], [100])
+        self.assertTrue(td_102[0]["is_mutual"])
+
+        detail_100 = self.client.request("GET", "/api/v1/events/100").json()
+        hq_100 = detail_100["causal_flow"]["he_qua"]
+        self.assertEqual([x["id"] for x in hq_100], [102])
+        self.assertTrue(hq_100[0]["is_mutual"])
+
+        # Fallback Lớp 2 không được kéo sự kiện cùng năm (102) hay khác thời kỳ làm Tiền đề cho 103 (Era 2, 1954)
+        detail_103 = self.client.request("GET", "/api/v1/events/103").json()
+        self.assertEqual(detail_103["causal_flow"]["tien_de"], [])
+        self.assertEqual([x["id"] for x in detail_103["causal_flow"]["he_qua"]], [104])
+        self.assertEqual(detail_103["causal_flow"]["he_qua"][0]["source"], "TIMELINE_CONTEXT")
 
         # include_raw_content=false bỏ 2 trường nội dung trùng lặp
         slim = self.client.request("GET", "/api/v1/events/102?include_raw_content=false").json()
@@ -693,7 +723,7 @@ class BackendAPISecurityTests(unittest.TestCase):
         # Kiểm tra GZip middleware trả payload giải nén hợp lệ
         gz_resp = self.client.request("GET", "/api/v1/sync/offline-pack", headers={"Accept-Encoding": "gzip"})
         self.assertEqual(gz_resp.status_code, 200)
-        self.assertEqual(gz_resp.json()["total_events"], 4)
+        self.assertEqual(gz_resp.json()["total_events"], 5)
 
     # 7. DB 1 LỖI KHI LỌC ERA RANDOM QUIZ -> 503 + QUYỀN ADMIN XÓA BÌNH LUẬN + PRODUCTION SECRET GUARD
     def test_random_quiz_db1_error_admin_delete_and_prod_secret_guard(self):
@@ -837,22 +867,21 @@ class BackendAPISecurityTests(unittest.TestCase):
             400,
         )
 
-        # 7. /sync/offline-pack tự chuẩn hóa chiều liên kết dù DB 1 lưu sai chiều
+        # 7. /sync/offline-pack tự lọc bỏ cạnh Navbox (>1000 năm), chuẩn hóa chiều và đồng bộ 2 chiều cho Room DB
         db = deps.SessionLocal()
         try:
-            lk = db.query(LienKetSuKien).filter_by(id_sukien_goc=102, id_sukien_lien_quan=101).first()
-            lk.loai_lien_ket = "KET_QUA"  # Cố tình đảo sai chiều trong DB 1
+            lk = db.query(LienKetSuKien).filter_by(id_sukien_goc=102, id_sukien_lien_quan=104).first()
+            lk.loai_lien_ket = "TIEN_DE"  # Cố tình đảo sai chiều trong DB 1 (1954 -> 1975 phải là KET_QUA)
             db.commit()
         finally:
             db.close()
 
         main_module.clear_offline_pack_cache()
         pack = self.client.request("GET", "/api/v1/sync/offline-pack").json()
-        link_102_101 = next(
-            lk for lk in pack["links"]
-            if lk["id_sukien_goc"] == 102 and lk["id_sukien_lien_quan"] == 101
-        )
-        self.assertEqual(link_102_101["loai_lien_ket"], "TIEN_DE")
+        links_map = {(lk["id_sukien_goc"], lk["id_sukien_lien_quan"]): lk["loai_lien_ket"] for lk in pack["links"]}
+        self.assertEqual(links_map.get((102, 104)), "KET_QUA")
+        self.assertEqual(links_map.get((104, 102)), "TIEN_DE")  # Tự đồng bộ cạnh đảo chiều cho Room DB
+        self.assertNotIn((102, 101), links_map)  # Cạnh nhiễu cách 1016 năm bị loại bỏ
 
 
 if __name__ == "__main__":

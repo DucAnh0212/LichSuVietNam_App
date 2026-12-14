@@ -43,6 +43,7 @@ from deps import (
     get_era_flow_for_era_id,
     get_quiz_db,
     get_thumbnail_subquery,
+    is_valid_causal_link,
     normalize_theme,
     serialize_event_card,
     serialize_question,
@@ -696,6 +697,7 @@ def get_event_detail(
         db.query(
             LienKetSuKien.loai_lien_ket,
             SuKien.id,
+            SuKien.id_giai_doan,
             SuKien.ten_sukien,
             SuKien.nam_dien_ra,
             thumb_sub.c.thumbnail_url,
@@ -710,6 +712,7 @@ def get_event_detail(
         db.query(
             LienKetSuKien.loai_lien_ket,
             SuKien.id,
+            SuKien.id_giai_doan,
             SuKien.ten_sukien,
             SuKien.nam_dien_ra,
             thumb_sub.c.thumbnail_url,
@@ -720,7 +723,9 @@ def get_event_detail(
         .all()
     )
 
-    # Phân loại tất định theo mốc năm
+    # Phân loại tất định theo mốc năm, lọc bỏ cạnh nhiễu Navbox và ưu tiên đối xứng liên kết 2 chiều A <-> B
+    out_ids = {r.id for r in forward_links}
+    in_ids = {r.id for r in backward_links}
     related_grouped = defaultdict(list)
     flat_related = []
     seen_rel_ids = {event_id}
@@ -729,6 +734,8 @@ def get_event_detail(
         if rel.id in seen_rel_ids:
             continue
         seen_rel_ids.add(rel.id)
+        if not is_valid_causal_link(event.nam_dien_ra, rel.nam_dien_ra, event.id_giai_doan, rel.id_giai_doan):
+            continue
         if rel.nam_dien_ra < event.nam_dien_ra:
             bucket = "TIEN_DE"
         elif rel.nam_dien_ra > event.nam_dien_ra:
@@ -741,35 +748,57 @@ def get_event_detail(
             "ten_sukien": rel.ten_sukien,
             "nam_dien_ra": rel.nam_dien_ra,
             "thumbnail_url": rel.thumbnail_url,
+            "is_mutual": (rel.id in out_ids and rel.id in in_ids),
+            "_same_era": (rel.id_giai_doan is not None and rel.id_giai_doan == event.id_giai_doan),
         }
         related_grouped[bucket].append(rel_item)
         flat_related.append(rel_item)
 
-    related_grouped["TIEN_DE"].sort(key=lambda x: (x["nam_dien_ra"], x["id"]), reverse=True)
-    related_grouped["KET_QUA"].sort(key=lambda x: (x["nam_dien_ra"], x["id"]))
-    related_grouped["DONG_THOI"].sort(key=lambda x: x["id"])
+    def _symmetric_rank_key(item: dict):
+        # Hàm xếp hạng hoàn toàn đối xứng giữa A và B: ưu tiên cạnh 2 chiều -> cùng thời kỳ -> gần năm nhất
+        return (
+            0 if item["is_mutual"] else 1,
+            0 if item["_same_era"] else 1,
+            abs(item["nam_dien_ra"] - event.nam_dien_ra),
+            item["id"],
+        )
+
+    for bucket_name in ("TIEN_DE", "KET_QUA", "DONG_THOI"):
+        related_grouped[bucket_name].sort(key=_symmetric_rank_key)
+
+    def _public_rel(item: dict, source: Optional[str] = None) -> dict:
+        out = {
+            "id": item["id"],
+            "ten_sukien": item["ten_sukien"],
+            "nam_dien_ra": item["nam_dien_ra"],
+            "thumbnail_url": item["thumbnail_url"],
+            "is_mutual": item["is_mutual"],
+        }
+        if source is not None:
+            out["source"] = source
+        return out
 
     month_sort = func.coalesce(SuKien.thang_dien_ra, 99)
     day_sort = func.coalesce(SuKien.ngay_dien_ra, 99)
-    event_sort_key = tuple_(SuKien.nam_dien_ra, month_sort, day_sort, SuKien.id)
-    current_tuple = (
-        event.nam_dien_ra,
-        event.thang_dien_ra if event.thang_dien_ra is not None else 99,
-        event.ngay_dien_ra if event.ngay_dien_ra is not None else 99,
-        event.id,
-    )
+    fallback_window_years = 50
 
     if related_grouped["TIEN_DE"]:
-        causal_tien_de = [
-            {**item, "source": "DIRECT_LINK"}
-            for item in reversed(related_grouped["TIEN_DE"][:3])
-        ]
+        top_td = sorted(related_grouped["TIEN_DE"][:3], key=lambda x: (x["nam_dien_ra"], x["id"]))
+        causal_tien_de = [_public_rel(item, source="DIRECT_LINK") for item in top_td]
     else:
-        prev_rows = (
+        # Fallback Lớp 2: chỉ lấy mốc KHÁC NĂM (< năm hiện tại), trong CÙNG thời kỳ và cách <= 50 năm
+        prev_q = (
             db.query(SuKien.id, SuKien.ten_sukien, SuKien.nam_dien_ra, thumb_sub.c.thumbnail_url)
             .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
-            .filter(event_sort_key < current_tuple)
-            .order_by(SuKien.nam_dien_ra.desc(), month_sort.desc(), day_sort.desc(), SuKien.id.desc())
+            .filter(
+                SuKien.nam_dien_ra < event.nam_dien_ra,
+                SuKien.nam_dien_ra >= event.nam_dien_ra - fallback_window_years,
+            )
+        )
+        if event.id_giai_doan is not None:
+            prev_q = prev_q.filter(SuKien.id_giai_doan == event.id_giai_doan)
+        prev_rows = (
+            prev_q.order_by(SuKien.nam_dien_ra.desc(), month_sort.desc(), day_sort.desc(), SuKien.id.desc())
             .limit(2)
             .all()
         )
@@ -779,22 +808,28 @@ def get_event_detail(
                 "ten_sukien": r.ten_sukien,
                 "nam_dien_ra": r.nam_dien_ra,
                 "thumbnail_url": r.thumbnail_url,
+                "is_mutual": False,
                 "source": "TIMELINE_CONTEXT",
             }
             for r in reversed(prev_rows)
         ]
 
     if related_grouped["KET_QUA"]:
-        causal_he_qua = [
-            {**item, "source": "DIRECT_LINK"}
-            for item in related_grouped["KET_QUA"][:3]
-        ]
+        top_hq = sorted(related_grouped["KET_QUA"][:3], key=lambda x: (x["nam_dien_ra"], x["id"]))
+        causal_he_qua = [_public_rel(item, source="DIRECT_LINK") for item in top_hq]
     else:
-        next_rows = (
+        next_q = (
             db.query(SuKien.id, SuKien.ten_sukien, SuKien.nam_dien_ra, thumb_sub.c.thumbnail_url)
             .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
-            .filter(event_sort_key > current_tuple)
-            .order_by(SuKien.nam_dien_ra.asc(), month_sort.asc(), day_sort.asc(), SuKien.id.asc())
+            .filter(
+                SuKien.nam_dien_ra > event.nam_dien_ra,
+                SuKien.nam_dien_ra <= event.nam_dien_ra + fallback_window_years,
+            )
+        )
+        if event.id_giai_doan is not None:
+            next_q = next_q.filter(SuKien.id_giai_doan == event.id_giai_doan)
+        next_rows = (
+            next_q.order_by(SuKien.nam_dien_ra.asc(), month_sort.asc(), day_sort.asc(), SuKien.id.asc())
             .limit(2)
             .all()
         )
@@ -804,31 +839,30 @@ def get_event_detail(
                 "ten_sukien": r.ten_sukien,
                 "nam_dien_ra": r.nam_dien_ra,
                 "thumbnail_url": r.thumbnail_url,
+                "is_mutual": False,
                 "source": "TIMELINE_CONTEXT",
             }
             for r in next_rows
         ]
 
     if related_grouped["DONG_THOI"]:
-        causal_dong_thoi = [
-            {**item, "source": "DIRECT_LINK"}
-            for item in related_grouped["DONG_THOI"][:3]
-        ]
+        causal_dong_thoi = [_public_rel(item, source="DIRECT_LINK") for item in related_grouped["DONG_THOI"][:3]]
     else:
-        same_year_rows = (
+        same_q = (
             db.query(SuKien.id, SuKien.ten_sukien, SuKien.nam_dien_ra, thumb_sub.c.thumbnail_url)
             .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
             .filter(SuKien.nam_dien_ra == event.nam_dien_ra, SuKien.id != event_id)
-            .order_by(SuKien.id.asc())
-            .limit(2)
-            .all()
         )
+        if event.id_giai_doan is not None:
+            same_q = same_q.filter(SuKien.id_giai_doan == event.id_giai_doan)
+        same_year_rows = same_q.order_by(SuKien.id.asc()).limit(2).all()
         causal_dong_thoi = [
             {
                 "id": r.id,
                 "ten_sukien": r.ten_sukien,
                 "nam_dien_ra": r.nam_dien_ra,
                 "thumbnail_url": r.thumbnail_url,
+                "is_mutual": False,
                 "source": "TIMELINE_CONTEXT",
             }
             for r in same_year_rows
@@ -882,7 +916,11 @@ def get_event_detail(
         quiz_db.rollback()
         comment_count = 0
 
-    legacy_related = {k: v for k, v in related_grouped.items() if v}
+    legacy_related = {
+        k: [_public_rel(item) for item in v]
+        for k, v in related_grouped.items()
+        if v
+    }
 
     return {
         "id": event.id,
@@ -1032,19 +1070,30 @@ def get_offline_sync_pack(
                 cau_hoi_list = []
                 quiz_db_ok = False
 
-            # Chuẩn hóa chiều liên kết theo mốc năm để Room DB offline dựng đúng Tiền đề / Hệ quả
-            event_year_map = {ev.id: ev.nam_dien_ra for ev in events}
+            # Lọc bỏ cạnh Navbox cách quá xa năm, chuẩn hóa chiều và đồng bộ đối xứng 2 chiều cho Room DB offline
+            event_meta_map = {ev.id: (ev.nam_dien_ra, ev.id_giai_doan) for ev in events}
+            symmetric_links: dict[tuple[int, int], str] = {}
 
-            def _normalized_link_type(lk) -> str:
-                src_y = event_year_map.get(lk.id_sukien_goc)
-                dst_y = event_year_map.get(lk.id_sukien_lien_quan)
-                if src_y is None or dst_y is None:
-                    return lk.loai_lien_ket
+            def _dir_type(src_y: int, dst_y: int) -> str:
                 if dst_y < src_y:
                     return "TIEN_DE"
                 if dst_y > src_y:
                     return "KET_QUA"
                 return "DONG_THOI"
+
+            for lk in links:
+                if lk.id_sukien_goc == lk.id_sukien_lien_quan:
+                    continue
+                src_meta = event_meta_map.get(lk.id_sukien_goc)
+                dst_meta = event_meta_map.get(lk.id_sukien_lien_quan)
+                if not src_meta or not dst_meta:
+                    continue
+                src_y, src_era = src_meta
+                dst_y, dst_era = dst_meta
+                if not is_valid_causal_link(src_y, dst_y, src_era, dst_era):
+                    continue
+                symmetric_links[(lk.id_sukien_goc, lk.id_sukien_lien_quan)] = _dir_type(src_y, dst_y)
+                symmetric_links[(lk.id_sukien_lien_quan, lk.id_sukien_goc)] = _dir_type(dst_y, src_y)
 
             payload = {
                 "synced_at": int(time.time()),
@@ -1080,11 +1129,11 @@ def get_offline_sync_pack(
                 ],
                 "links": [
                     {
-                        "id_sukien_goc": lk.id_sukien_goc,
-                        "id_sukien_lien_quan": lk.id_sukien_lien_quan,
-                        "loai_lien_ket": _normalized_link_type(lk),
+                        "id_sukien_goc": src_id,
+                        "id_sukien_lien_quan": dst_id,
+                        "loai_lien_ket": ltype,
                     }
-                    for lk in links
+                    for (src_id, dst_id), ltype in symmetric_links.items()
                 ],
                 "cau_hoi_quiz": [serialize_question(q) for q in cau_hoi_quiz_list],
                 "cau_hoi_on_tap": [serialize_question(q) for q in cau_hoi_list],

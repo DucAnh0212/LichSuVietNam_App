@@ -6,9 +6,9 @@ from bs4 import BeautifulSoup
 
 _BCE_MARKER = r"(?:tcn|trcn|trước\s+công\s+nguyên)"
 
-# Mẫu 1: "ngày 7 tháng 5 năm 1954" hoặc "7 tháng 5, 1954"
+# Mẫu 1: "ngày 7 tháng 5 năm 1954", "7 tháng 5, 1954", hoặc "7 tháng 5-1954"
 _FULL_DMY_VN_RE = re.compile(
-    rf"(?:ngày\s+)?(\d{{1,2}})\s+tháng\s+(\d{{1,2}})(?:\s*(?:năm|,)\s*|\s+)(\d{{1,4}})\s*({_BCE_MARKER})?\b",
+    rf"(?:ngày\s+)?(\d{{1,2}})\s+tháng\s+(\d{{1,2}})(?:\s*năm\s*(\d{{1,4}})|(?:\s*,\s*|\s*[-/]\s*|\s+)(\d{{3,4}}))\s*({_BCE_MARKER})?\b",
     flags=re.IGNORECASE,
 )
 
@@ -18,9 +18,9 @@ _SLASH_DMY_RE = re.compile(
     flags=re.IGNORECASE,
 )
 
-# Mẫu 3: "tháng 11 năm 938" hoặc "tháng 3, 981"
+# Mẫu 3: "tháng 11 năm 938", "tháng 3, 981", hoặc "tháng 3-1968"
 _MY_VN_RE = re.compile(
-    rf"tháng\s+(\d{{1,2}})(?:\s*(?:năm|,)\s*|\s+)(\d{{1,4}})\s*({_BCE_MARKER})?\b",
+    rf"tháng\s+(\d{{1,2}})(?:\s*năm\s*(\d{{1,4}})|(?:\s*,\s*|\s*[-/]\s*|\s+)(\d{{3,4}}))\s*({_BCE_MARKER})?\b",
     flags=re.IGNORECASE,
 )
 
@@ -94,19 +94,30 @@ def parse_historical_date(
     text = re.sub(r"\s+", " ", date_str.strip())
 
     # 1. Ưu tiên cao nhất: Ngày - Tháng - Năm đầy đủ (tiếng Việt hoặc dd/mm/yyyy)
-    for pattern in (_FULL_DMY_VN_RE, _SLASH_DMY_RE):
-        m = pattern.search(text)
-        if m:
-            d, mo, y_raw, bce = int(m.group(1)), int(m.group(2)), int(m.group(3)), bool(m.group(4))
-            year = _valid_year(y_raw, bce)
-            month, day = _valid_day_month(d, mo)
-            if year is not None and month is not None:
-                return (year, month, day)
+    m = _FULL_DMY_VN_RE.search(text)
+    if m:
+        d, mo = int(m.group(1)), int(m.group(2))
+        y_raw = int(m.group(3) or m.group(4))
+        bce = bool(m.group(5))
+        year = _valid_year(y_raw, bce)
+        month, day = _valid_day_month(d, mo)
+        if year is not None and month is not None:
+            return (year, month, day)
 
-    # 2. Tháng - Năm (VD: "tháng 11 năm 938")
+    m = _SLASH_DMY_RE.search(text)
+    if m:
+        d, mo, y_raw, bce = int(m.group(1)), int(m.group(2)), int(m.group(3)), bool(m.group(4))
+        year = _valid_year(y_raw, bce)
+        month, day = _valid_day_month(d, mo)
+        if year is not None and month is not None:
+            return (year, month, day)
+
+    # 2. Tháng - Năm (VD: "tháng 11 năm 938", "tháng 3-1968")
     m = _MY_VN_RE.search(text)
     if m:
-        mo, y_raw, bce = int(m.group(1)), int(m.group(2)), bool(m.group(3))
+        mo = int(m.group(1))
+        y_raw = int(m.group(2) or m.group(3))
+        bce = bool(m.group(4))
         year = _valid_year(y_raw, bce)
         month, _ = _valid_day_month(None, mo)
         if year is not None and month is not None:
@@ -156,3 +167,41 @@ def split_summary_and_detail(full_clean_text: str, max_summary_chars: int = 350)
         summary = first_para
 
     return (summary, full_clean_text)
+
+
+_ROMAN_CENTURIES = {
+    "i": 1, "ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8,
+    "ix": 9, "x": 10, "xi": 11, "xii": 12, "xiii": 13, "xiv": 14, "xv": 15,
+    "xvi": 16, "xvii": 17, "xviii": 18, "xix": 19, "xx": 20, "xxi": 21,
+}
+_CENTURY_RE = re.compile(
+    rf"(?:(đầu|giữa|cuối)\s+)?thế\s+k[ỷỉ](?:\s+thứ)?\s+(\d{{1,2}}|x{{0,2}}(?:ix|iv|v?i{{1,3}}|v))\s*({_BCE_MARKER})?\b",
+    flags=re.IGNORECASE,
+)
+
+
+def parse_century_year(text: str) -> Optional[int]:
+    """Ước lượng năm đại diện khi đoạn mô tả chỉ ghi thế kỷ (VD: 'đầu thế kỷ VII' -> 615, 'cuối thế kỷ 18' -> 1785)."""
+    if not text:
+        return None
+    m = _CENTURY_RE.search(text)
+    if not m:
+        return None
+    qualifier = (m.group(1) or "").strip().lower()
+    raw_c = m.group(2).strip().lower()
+    is_bce = bool(m.group(3))
+    c_num = int(raw_c) if raw_c.isdigit() else _ROMAN_CENTURIES.get(raw_c)
+    if not c_num or not (1 <= c_num <= 21):
+        return None
+    if is_bce:
+        if qualifier == "đầu":
+            return -(c_num * 100 - 15)
+        if qualifier == "cuối":
+            return -((c_num - 1) * 100 + 15)
+        return -((c_num - 1) * 100 + 50)
+    base = (c_num - 1) * 100
+    if qualifier == "đầu":
+        return base + 15
+    if qualifier == "cuối":
+        return base + 85
+    return base + 50

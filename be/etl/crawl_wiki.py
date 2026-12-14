@@ -28,6 +28,7 @@ cloudinary.config(
 
 from sqlalchemy.orm import sessionmaker
 from database_config import GiaiDoanLichSu, LienKetSuKien, Media, SuKien, engine
+from deps import MAX_CAUSAL_LINK_YEAR_GAP, MAX_SAME_ERA_LINK_YEAR_GAP, is_valid_causal_link
 from etl.cloud_helper import build_event_image_id
 from etl.data_cleaner import clean_wiki_text, parse_historical_date, split_summary_and_detail
 
@@ -132,11 +133,15 @@ CONTEMPORARY_OFFTOPIC_KEYWORDS = (
     "vụ cháy",
 )
 _TITLE_PAREN_RANGE_RE = re.compile(
-    r"\(\s*(\d{2,4})\s*(TCN|TrCN)?\s*[-–—]\s*(\d{2,4})\s*(TCN|TrCN)?\s*\)",
+    r"\([^)]*?(?<!\d)(\d{2,4})\s*(TCN|TrCN)?\s*[-–—]\s*(\d{2,4})\s*(TCN|TrCN)?\s*\)",
     re.IGNORECASE,
 )
 _TITLE_PAREN_SINGLE_RE = re.compile(
     r"\(\s*(\d{2,4})\s*(TCN|TrCN)?\s*\)",
+    re.IGNORECASE,
+)
+_TITLE_TRAILING_RANGE_RE = re.compile(
+    r"(?:,\s*|\s+)(1\d{3}|20[0-2]\d)\s*[-–—]\s*(1\d{3}|20[0-2]\d)\s*$",
     re.IGNORECASE,
 )
 _TITLE_TRAILING_YEAR_RE = re.compile(
@@ -419,6 +424,13 @@ def extract_title_year_constraint(title: str) -> tuple[Optional[int], Optional[i
         signed_y = -y if single_m.group(2) else y
         if -2879 <= signed_y <= 2026:
             return signed_y, signed_y
+
+    trail_range_m = _TITLE_TRAILING_RANGE_RE.search(title.strip())
+    if trail_range_m:
+        y1, y2 = int(trail_range_m.group(1)), int(trail_range_m.group(2))
+        low, high = min(y1, y2), max(y1, y2)
+        if 1000 <= low <= 2026 and 1000 <= high <= 2026:
+            return low, high
 
     trail_m = _TITLE_TRAILING_YEAR_RE.search(title.strip())
     if trail_m:
@@ -740,7 +752,7 @@ def run_full_crawler():
         sys.stdout.flush()
         all_db_events = {
             ev.ten_sukien: ev
-            for ev in db.query(SuKien.id, SuKien.ten_sukien, SuKien.nam_dien_ra).all()
+            for ev in db.query(SuKien.id, SuKien.ten_sukien, SuKien.nam_dien_ra, SuKien.id_giai_doan).all()
         }
         all_db_events.update(title_to_event_obj)
 
@@ -754,6 +766,13 @@ def run_full_crawler():
             for target_title in event_links_map.get(source_event.id, []):
                 target_event = all_db_events.get(target_title)
                 if not target_event or source_event.id == target_event.id:
+                    continue
+                if not is_valid_causal_link(
+                    source_event.nam_dien_ra,
+                    target_event.nam_dien_ra,
+                    source_event.id_giai_doan,
+                    target_event.id_giai_doan,
+                ):
                     continue
 
                 pair = (source_event.id, target_event.id)
