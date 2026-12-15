@@ -4,6 +4,7 @@ from typing import Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -19,8 +20,10 @@ from deps import (
     PG_INT_MAX,
     PG_INT_MIN,
     check_rate_limit,
+    escape_ilike,
     get_db,
     get_quiz_db,
+    parse_year_query,
 )
 
 logger = logging.getLogger(__name__)
@@ -44,12 +47,17 @@ def _ensure_event_exists(db: Session, event_id: int) -> None:
         raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
 
 
-def _load_event_metadata_map(db: Session, event_ids: List[int]) -> Dict[int, dict]:
+def _load_event_metadata_map(
+    db: Session,
+    event_ids: List[int],
+    era_id: Optional[int] = None,
+    clean_q: str = "",
+) -> Dict[int, dict]:
     if not event_ids:
         return {}
 
     thumb_sub = get_thumbnail_subquery(db)
-    rows = (
+    query = (
         db.query(
             SuKien.id,
             SuKien.id_giai_doan,
@@ -65,8 +73,39 @@ def _load_event_metadata_map(db: Session, event_ids: List[int]) -> Dict[int, dic
         .outerjoin(GiaiDoanLichSu, SuKien.id_giai_doan == GiaiDoanLichSu.id)
         .outerjoin(thumb_sub, thumb_sub.c.id_sukien == SuKien.id)
         .filter(SuKien.id.in_(event_ids))
-        .all()
     )
+    if era_id is not None:
+        query = query.filter(SuKien.id_giai_doan == era_id)
+
+    dialect_name = db.get_bind().dialect.name
+    year_val = parse_year_query(clean_q) if clean_q else None
+    if clean_q and dialect_name == "postgresql":
+        keyword = escape_ilike(clean_q)
+        if year_val is not None:
+            query = query.filter(
+                or_(
+                    SuKien.nam_dien_ra == year_val,
+                    SuKien.ten_sukien.ilike(keyword, escape="\\"),
+                )
+            )
+        else:
+            query = query.filter(SuKien.ten_sukien.ilike(keyword, escape="\\"))
+
+    try:
+        rows = query.all()
+    except SQLAlchemyError:
+        logger.exception("Lỗi đọc metadata sự kiện đã lưu từ DB 1")
+        db.rollback()
+        raise HTTPException(status_code=503, detail="Cơ sở dữ liệu sự kiện tạm thời không khả dụng")
+
+    if clean_q and dialect_name != "postgresql":
+        q_lower = clean_q.casefold()
+        rows = [
+            r for r in rows
+            if (q_lower in (r.ten_sukien or "").casefold())
+            or (year_val is not None and r.nam_dien_ra == year_val)
+        ]
+
     return {
         r.id: {
             "id": r.id,
@@ -88,17 +127,22 @@ def _build_bookmark_items(
     db: Session,
     bookmark_rows: List[DanhSachYeuThich],
     era_id: Optional[int] = None,
+    q: Optional[str] = None,
 ) -> List[dict]:
     if not bookmark_rows:
         return []
 
-    event_map = _load_event_metadata_map(db, [b.id_sukien for b in bookmark_rows])
+    clean_q = q.strip() if q else ""
+    event_map = _load_event_metadata_map(
+        db,
+        [b.id_sukien for b in bookmark_rows],
+        era_id=era_id,
+        clean_q=clean_q,
+    )
     items = []
     for row in bookmark_rows:
         ev = event_map.get(row.id_sukien)
         if not ev:
-            continue
-        if era_id is not None and ev["id_giai_doan"] != era_id:
             continue
         items.append(
             {
@@ -310,18 +354,16 @@ def remove_bookmark(
     }
 
 
-@router.get("/api/v1/bookmarks/{user_id}", tags=["Bookmarks (Yêu thích)"])
-def get_user_bookmarks(
-    user_id: uuid.UUID,
-    page: int = Query(1, ge=1, le=10000, description="Trang hiện tại (bắt đầu từ 1)"),
-    limit: int = Query(20, ge=1, le=100, description="Số sự kiện yêu thích mỗi trang"),
-    era_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc theo giai đoạn lịch sử"),
-    current_user: Optional[User] = Depends(get_optional_current_user),
-    db: Session = Depends(get_db),
-    quiz_db: Session = Depends(get_quiz_db),
-):
-    actor_id = resolve_actor_user_id(current_user, user_id)
-
+def _query_user_bookmarks(
+    actor_id: uuid.UUID,
+    page: int,
+    limit: int,
+    era_id: Optional[int],
+    q: Optional[str],
+    db: Session,
+    quiz_db: Session,
+) -> dict:
+    clean_q = q.strip() if q else ""
     try:
         all_rows = (
             quiz_db.query(DanhSachYeuThich)
@@ -334,13 +376,15 @@ def get_user_bookmarks(
         quiz_db.rollback()
         raise HTTPException(status_code=503, detail="Cơ sở dữ liệu Yêu thích tạm thời không khả dụng")
 
-    all_items = _build_bookmark_items(db, all_rows, era_id=era_id)
+    all_items = _build_bookmark_items(db, all_rows, era_id=era_id, q=clean_q)
     total_bookmarks = len(all_items)
     offset = (page - 1) * limit
     paged_items = all_items[offset : offset + limit]
 
     return {
         "user_id": str(actor_id),
+        "query": clean_q or None,
+        "era_id": era_id,
         "page": page,
         "limit": limit,
         "total_bookmarks": total_bookmarks,
@@ -348,6 +392,51 @@ def get_user_bookmarks(
         "bookmarked_event_ids": [item["id_sukien"] for item in all_items],
         "bookmarks": paged_items,
     }
+
+
+@router.get("/api/v1/bookmarks/search", tags=["Bookmarks (Yêu thích)"])
+def search_my_bookmarks(
+    user_id: Optional[uuid.UUID] = Query(None, description="Tùy chọn: phải khớp Bearer token nếu truyền"),
+    q: Optional[str] = Query(None, max_length=100, description="Từ khóa tìm theo ten_sukien hoặc nam_dien_ra"),
+    page: int = Query(1, ge=1, le=10000, description="Trang hiện tại (bắt đầu từ 1)"),
+    limit: int = Query(20, ge=1, le=100, description="Số sự kiện yêu thích mỗi trang"),
+    era_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc theo giai đoạn lịch sử"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+    quiz_db: Session = Depends(get_quiz_db),
+):
+    actor_id = resolve_actor_user_id(current_user, user_id)
+    return _query_user_bookmarks(actor_id, page, limit, era_id, q, db, quiz_db)
+
+
+@router.get("/api/v1/bookmarks/{user_id}/search", tags=["Bookmarks (Yêu thích)"])
+def search_user_bookmarks(
+    user_id: uuid.UUID,
+    q: Optional[str] = Query(None, max_length=100, description="Từ khóa tìm theo ten_sukien hoặc nam_dien_ra"),
+    page: int = Query(1, ge=1, le=10000, description="Trang hiện tại (bắt đầu từ 1)"),
+    limit: int = Query(20, ge=1, le=100, description="Số sự kiện yêu thích mỗi trang"),
+    era_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc theo giai đoạn lịch sử"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+    quiz_db: Session = Depends(get_quiz_db),
+):
+    actor_id = resolve_actor_user_id(current_user, user_id)
+    return _query_user_bookmarks(actor_id, page, limit, era_id, q, db, quiz_db)
+
+
+@router.get("/api/v1/bookmarks/{user_id}", tags=["Bookmarks (Yêu thích)"])
+def get_user_bookmarks(
+    user_id: uuid.UUID,
+    q: Optional[str] = Query(None, max_length=100, description="Tùy chọn: tìm theo ten_sukien hoặc nam_dien_ra"),
+    page: int = Query(1, ge=1, le=10000, description="Trang hiện tại (bắt đầu từ 1)"),
+    limit: int = Query(20, ge=1, le=100, description="Số sự kiện yêu thích mỗi trang"),
+    era_id: Optional[int] = Query(None, ge=PG_INT_MIN, le=PG_INT_MAX, description="Lọc theo giai đoạn lịch sử"),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+    quiz_db: Session = Depends(get_quiz_db),
+):
+    actor_id = resolve_actor_user_id(current_user, user_id)
+    return _query_user_bookmarks(actor_id, page, limit, era_id, q, db, quiz_db)
 
 
 @router.get("/api/v1/bookmarks/{user_id}/{event_id}", tags=["Bookmarks (Yêu thích)"])

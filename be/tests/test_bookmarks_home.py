@@ -58,6 +58,7 @@ def _patch_pg_uuid_sqlite_processors():
 _patch_pg_uuid_sqlite_processors()
 
 import main as app_main
+from auth_utils import create_access_token
 from database_config import (
     Base,
     CORE_TABLES,
@@ -121,6 +122,7 @@ class BookmarksAndHomeApiTests(unittest.TestCase):
 
         # Seed dữ liệu mẫu ở DB chính
         cls.user_id = uuid.uuid4()
+        cls.other_user_id = uuid.uuid4()
         with cls.CoreSession() as db:
             user = User(
                 id=cls.user_id,
@@ -128,6 +130,13 @@ class BookmarksAndHomeApiTests(unittest.TestCase):
                 email="tung@example.com",
                 password_hash="hashed",
                 ho_ten="Tùng Tester",
+            )
+            other_user = User(
+                id=cls.other_user_id,
+                username="other_tester",
+                email="other@example.com",
+                password_hash="hashed",
+                ho_ten="Other Tester",
             )
             era1 = GiaiDoanLichSu(
                 id=1,
@@ -178,7 +187,7 @@ class BookmarksAndHomeApiTests(unittest.TestCase):
                 phan_tram_hoan_thanh=65.0,
                 da_hoan_thanh=False,
             )
-            db.add_all([user, era1, era2])
+            db.add_all([user, other_user, era1, era2])
             db.flush()
             db.add_all([ev1, ev2, ev3])
             db.flush()
@@ -307,6 +316,76 @@ class BookmarksAndHomeApiTests(unittest.TestCase):
         del2 = requests.delete(f"{self.base_url}/api/v1/bookmarks/{self.user_id}/102", timeout=5)
         self.assertEqual(del2.status_code, 200)
         self.assertFalse(del2.json()["deleted"])
+
+    def test_search_saved_bookmarks_by_title_and_year(self):
+        # Chỉ lưu 101 (-700, Văn Lang) và 103 (968, Đinh Bộ Lĩnh); KHÔNG lưu 102 (938, Bạch Đằng)
+        for ev_id in (101, 103):
+            resp = requests.post(
+                f"{self.base_url}/api/v1/bookmarks",
+                json={"id_user": str(self.user_id), "id_sukien": ev_id},
+                timeout=5,
+            )
+            self.assertEqual(resp.status_code, 201)
+
+        # 1. Sự kiện 102 khớp từ khóa nhưng chưa bookmark -> không được xuất hiện
+        res_unbookmarked = requests.get(
+            f"{self.base_url}/api/v1/bookmarks/{self.user_id}/search?q=Bạch Đằng",
+            timeout=5,
+        )
+        self.assertEqual(res_unbookmarked.status_code, 200)
+        self.assertEqual(res_unbookmarked.json()["total_bookmarks"], 0)
+        self.assertEqual(res_unbookmarked.json()["bookmarks"], [])
+
+        # 2. Tìm theo tên sự kiện tiếng Việt không phân biệt hoa thường
+        res_title = requests.get(
+            f"{self.base_url}/api/v1/bookmarks/{self.user_id}/search?q=đinh bộ lĩnh",
+            timeout=5,
+        )
+        self.assertEqual(res_title.status_code, 200)
+        self.assertEqual(res_title.json()["total_bookmarks"], 1)
+        self.assertEqual(res_title.json()["bookmarked_event_ids"], [103])
+
+        # 3. Tìm theo số nằm trong ten_sukien ("12")
+        res_num_in_title = requests.get(
+            f"{self.base_url}/api/v1/bookmarks/{self.user_id}/search?q=12",
+            timeout=5,
+        )
+        self.assertEqual(res_num_in_title.status_code, 200)
+        self.assertEqual(res_num_in_title.json()["bookmarked_event_ids"], [103])
+
+        # 4. Tìm theo năm âm (TCN) và năm dương
+        res_bce = requests.get(
+            f"{self.base_url}/api/v1/bookmarks/{self.user_id}/search?q=-700",
+            timeout=5,
+        )
+        self.assertEqual(res_bce.status_code, 200)
+        self.assertEqual(res_bce.json()["bookmarked_event_ids"], [101])
+        self.assertEqual(res_bce.json()["query"], "-700")
+
+        res_year = requests.get(
+            f"{self.base_url}/api/v1/bookmarks/{self.user_id}?q=968&era_id=2",
+            timeout=5,
+        )
+        self.assertEqual(res_year.status_code, 200)
+        self.assertEqual(res_year.json()["bookmarked_event_ids"], [103])
+
+        # 5. Tìm qua endpoint /api/v1/bookmarks/search với Bearer token + chặn IDOR từ user khác
+        owner_hdr = {"Authorization": f"Bearer {create_access_token(self.user_id)[0]}"}
+        res_jwt = requests.get(
+            f"{self.base_url}/api/v1/bookmarks/search?q=văn lang",
+            headers=owner_hdr,
+            timeout=5,
+        )
+        self.assertEqual(res_jwt.status_code, 200)
+        self.assertEqual(res_jwt.json()["bookmarked_event_ids"], [101])
+
+        other_hdr = {"Authorization": f"Bearer {create_access_token(self.other_user_id)[0]}"}
+        res_idor = requests.get(
+            f"{self.base_url}/api/v1/bookmarks/{self.user_id}/search?q=968",
+            headers=other_hdr,
+            timeout=5,
+        )
+        self.assertEqual(res_idor.status_code, 403)
 
 
 if __name__ == "__main__":
