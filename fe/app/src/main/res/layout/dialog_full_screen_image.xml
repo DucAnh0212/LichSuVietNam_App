@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FA0F172A">
+
+    <!-- 100% Full-Screen Image View -->
+    <ImageView
+        android:id="@+id/ivFullImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:contentDescription="100% Ảnh toàn cảnh" />
+
+    <!-- Header Overlay Bar -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp">
+
+        <TextView
+            android:id="@+id/tvFullImageTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerVertical="true"
+            android:layout_toStartOf="@id/btnCloseFull"
+            android:layout_alignParentStart="true"
+            android:layout_marginEnd="12dp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:text="🔍 TOÀN CẢNH BỨC ẢNH"
+            android:textColor="#D4AF37"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/btnCloseFull"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_alignParentEnd="true"
+            android:background="@drawable/bg_circle_gold_btn"
+            android:padding="8dp"
+            android:src="@drawable/ic_back"
+            app:tint="#D4AF37"
+            android:contentDescription="Đóng"
+            android:clickable="true"
+            android:focusable="true" />
+    </RelativeLayout>
+
+</FrameLayout>

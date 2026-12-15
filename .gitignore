@@ -10,3 +10,13 @@ be/venv/
 be/.env
 be/etl/backups/
 *.log
+
+# Android / Gradle (FE)
+fe/.gradle/
+fe/.kotlin/
+fe/.cxx/
+fe/build/
+fe/app/build/
+fe/local.properties
+*.iml
+*.apk

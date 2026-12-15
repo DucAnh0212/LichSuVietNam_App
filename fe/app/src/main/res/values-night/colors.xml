@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Theme Semantic Colors (Dark Mode - Sơn Mài Hoàng Thành) -->
+    <color name="app_bg">#160F0D</color>
+    <color name="app_card">#241814</color>
+    <color name="app_text_primary">#F5EFE6</color>
+    <color name="app_text_secondary">#BCAAA4</color>
+    <color name="app_accent">#D4AF37</color>
+    <color name="app_stroke">#4E342E</color>
+    <color name="app_bottom_nav">#120B09</color>
+
+    <color name="history_red">#A31D1D</color>
+    <color name="history_green">#2D4739</color>
+
+    <!-- Backward Compatibility Aliases -->
+    <color name="history_bg_dark">@color/app_bg</color>
+    <color name="history_card_dark">@color/app_card</color>
+    <color name="history_gold">@color/app_accent</color>
+    <color name="history_gold_light">@color/app_accent</color>
+    <color name="history_text_gray">@color/app_text_secondary</color>
+    <color name="history_stroke">@color/app_stroke</color>
+    <color name="history_bottom_nav">@color/app_bottom_nav</color>
+</resources>

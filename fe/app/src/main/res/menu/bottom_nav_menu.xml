@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_home"
+        android:icon="@drawable/ngoi_nha"
+        android:title="Trang Chủ" />
+    <item
+        android:id="@+id/nav_discovery"
+        android:icon="@drawable/kham_pha"
+        android:title="Khám Phá" />
+    <item
+        android:id="@+id/nav_challenge"
+        android:icon="@drawable/thu_thach"
+        android:title="Thử Thách" />
+    <item
+        android:id="@+id/nav_favorites"
+        android:icon="@drawable/trai_tim"
+        android:title="Yêu Thích" />
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ca_nhan"
+        android:title="Cá Nhân" />
+</menu>

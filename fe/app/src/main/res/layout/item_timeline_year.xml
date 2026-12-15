@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingEnd="16dp"
+    android:gravity="center_vertical">
+
+    <!-- Cột 1: Custom Canvas View Tầng 2 (Year Branch - rộng 26dp) -->
+    <com.example.vietnamhistoryapp.ui.discovery.accordion.TimelineBranchView
+        android:id="@+id/timelineBranch"
+        android:layout_width="26dp"
+        android:layout_height="match_parent"
+        android:tag="2" />
+
+    <!-- Cột 2: Cột chứa Vòng tròn Năm (rộng 44dp, tâm nằm đúng 26 + 22 = 48dp) -->
+    <FrameLayout
+        android:layout_width="44dp"
+        android:layout_height="match_parent">
+
+        <!-- Line nối xuống dưới (chỉ hiện khi mở rộng accordion) -->
+        <View
+            android:id="@+id/vLineBottom"
+            android:layout_width="1.5dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center_horizontal|bottom"
+            android:background="@color/app_accent"
+            android:alpha="0.5"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_circle_year_node">
+
+            <TextView
+                android:id="@+id/tvYearCircle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:text="1975"
+                android:textColor="@color/history_red"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+    </FrameLayout>
+
+    <!-- Thẻ Card Năm -->
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        app:cardBackgroundColor="@color/app_card"
+        app:cardCornerRadius="14dp"
+        app:cardElevation="1.5dp"
+        app:strokeColor="@color/app_stroke"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvYearTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:text="Mốc Lịch Sử Năm"
+                android:textColor="@color/app_accent"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvEventCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="15 sự kiện lịch sử"
+                android:textColor="@color/app_text_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+    </com.google.android.material.card.MaterialCardView>
+
+</LinearLayout>
