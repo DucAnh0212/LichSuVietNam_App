@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@color/app_card"
+    android:padding="20dp">
+
+    <!-- Handle Indicator -->
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="16dp"
+        android:background="@color/app_stroke" />
+
+    <ProgressBar
+        android:id="@+id/progressBarPreview"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_margin="24dp"
+        android:visibility="gone"
+        android:indeterminateTint="@color/app_accent" />
+
+    <LinearLayout
+        android:id="@+id/layoutPreviewContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- Title & Date -->
+        <TextView
+            android:id="@+id/tvPreviewDateBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_badge_red"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:text="19/08/1945"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvPreviewTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Tên sự kiện liên kết"
+            android:textColor="@color/app_accent"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvPreviewSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Tóm tắt sự kiện liên kết..."
+            android:textColor="@color/app_text_primary"
+            android:textSize="14sp"
+            android:lineSpacingExtra="4dp"
+            android:maxLines="5"
+            android:ellipsize="end" />
+
+        <!-- Button Read Full Article -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnReadFull"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="20dp"
+            android:text="📖 ĐỌC CHI TIẾT SỰ KIỆN"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            app:backgroundTint="@color/app_accent"
+            app:cornerRadius="10dp" />
+
+    </LinearLayout>
+
+</LinearLayout>

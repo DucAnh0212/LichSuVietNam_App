@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootNotificationItem"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="4dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
+    android:clickable="true"
+    android:focusable="true">
+
+    <!-- Avatar tròn kèm badge phản hồi kiểu Facebook -->
+    <FrameLayout
+        android:layout_width="48dp"
+        android:layout_height="48dp">
+
+        <ImageView
+            android:id="@+id/ivNotifAvatar"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="top|start"
+            android:background="@drawable/bg_user_avatar"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/nguoi_dung"
+            app:tint="@color/app_accent"
+            android:contentDescription="Avatar" />
+
+        <TextView
+            android:id="@+id/tvNotifTypeBadge"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="bottom|end"
+            android:background="@drawable/bg_badge_red"
+            android:gravity="center"
+            android:text="↩"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <!-- Nội dung thông báo kiểu Facebook -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tvNotifMessage"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:lineSpacingExtra="2dp"
+            android:maxLines="3"
+            android:text="Người dùng đã trả lời bình luận của bạn"
+            android:textColor="@color/app_text_primary"
+            android:textSize="13.5sp" />
+
+        <TextView
+            android:id="@+id/tvNotifEventTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:drawableStart="@drawable/ic_dia_chi_small"
+            android:drawablePadding="5dp"
+            app:drawableTint="@color/app_accent"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:text="Sự kiện lịch sử"
+            android:textColor="@color/app_accent"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvNotifTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Vừa xong"
+            android:textColor="@color/app_text_secondary"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- Chấm tròn báo chưa đọc kiểu Facebook -->
+    <View
+        android:id="@+id/viewUnreadDot"
+        android:layout_width="10dp"
+        android:layout_height="10dp"
+        android:background="@drawable/bg_badge_red"
+        android:visibility="gone" />
+
+</LinearLayout>
